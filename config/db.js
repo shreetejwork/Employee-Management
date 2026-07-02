@@ -1,28 +1,25 @@
-import mysql from 'mysql2/promise';
-import dotenv from 'dotenv';
-
-dotenv.config();
+import mysql from "mysql2/promise";
+import { env } from "./env.js";
 
 const pool = mysql.createPool({
-  host: process.env.DB_HOST || '127.0.0.1',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'employee_management',
+  host: env.DB_HOST,
+  user: env.DB_USER,
+  password: env.DB_PASSWORD,
+  database: env.DB_NAME,
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
   enableKeepAlive: true,
-  keepAliveInitialDelay: 0
+  keepAliveInitialDelay: 0,
 });
 
-// Test connection on startup
 (async () => {
   try {
     const connection = await pool.getConnection();
-    console.log('MySQL Remote Database connected successfully.');
+    console.log("MySQL database connected successfully.");
     connection.release();
   } catch (error) {
-    console.error('MySQL Database connection failed:', error.message);
+    console.error("MySQL database connection failed:", error.message);
   }
 })();
 

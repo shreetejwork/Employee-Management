@@ -1,4 +1,4 @@
-const BASE_URL = "http://localhost:5001/api";
+import { API_BASE_URL } from "../config/api";
 
 const getHeaders = (options = {}) => {
   const headers = {
@@ -14,20 +14,25 @@ const getHeaders = (options = {}) => {
   return headers;
 };
 
+const request = (endpoint, options = {}) =>
+  fetch(`${API_BASE_URL}${endpoint}`, {
+    credentials: "include",
+    ...options,
+    headers: getHeaders(options),
+  });
+
 export const api = {
   async get(endpoint, options = {}) {
-    const response = await fetch(`${BASE_URL}${endpoint}`, {
+    const response = await request(endpoint, {
       method: "GET",
-      headers: getHeaders(options),
       ...options,
     });
     return this.handleResponse(response);
   },
 
   async post(endpoint, body, options = {}) {
-    const response = await fetch(`${BASE_URL}${endpoint}`, {
+    const response = await request(endpoint, {
       method: "POST",
-      headers: getHeaders(options),
       body: JSON.stringify(body),
       ...options,
     });
@@ -35,9 +40,8 @@ export const api = {
   },
 
   async put(endpoint, body, options = {}) {
-    const response = await fetch(`${BASE_URL}${endpoint}`, {
+    const response = await request(endpoint, {
       method: "PUT",
-      headers: getHeaders(options),
       body: JSON.stringify(body),
       ...options,
     });
@@ -45,9 +49,8 @@ export const api = {
   },
 
   async delete(endpoint, options = {}) {
-    const response = await fetch(`${BASE_URL}${endpoint}`, {
+    const response = await request(endpoint, {
       method: "DELETE",
-      headers: getHeaders(options),
       ...options,
     });
     return this.handleResponse(response);

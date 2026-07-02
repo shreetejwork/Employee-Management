@@ -1,4 +1,5 @@
 import { CompanyModel } from "../models/company.js";
+import { normalizePhones } from "../utils/normalizePhones.js";
 
 export const companyController = {
   async getInfo(req, res) {
@@ -67,7 +68,7 @@ export const companyController = {
         tagline,
         website,
         email,
-        phones,
+        phones: normalizePhones(phones),
         registeredOffice,
         manufacturingUnit,
       });

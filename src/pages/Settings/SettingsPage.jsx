@@ -10,7 +10,7 @@ import TextArea from "../../components/ui/TextArea";
 import Button from "../../components/ui/Button";
 
 const SettingsPage = () => {
-  const { company, getCompany, updateCompany } = useCompanyContext();
+  const { companyInfo, updateCompany } = useCompanyContext();
   const { changePassword } = useAuthContext();
   const { addToast } = useToastContext();
   const [savingCompany, setSavingCompany] = useState(false);
@@ -33,19 +33,19 @@ const SettingsPage = () => {
   });
 
   useEffect(() => {
-    if (company) {
+    if (companyInfo) {
       resetCompanyForm({
-        name: company.name || "",
-        email: company.email || "",
-        website: company.website || "",
-        phones: Array.isArray(company.phones)
-          ? company.phones.join(", ")
-          : company.phones || "",
-        registeredOffice: company.registeredOffice || "",
-        manufacturingUnit: company.manufacturingUnit || "",
+        name: companyInfo.name || "",
+        email: companyInfo.email || "",
+        website: companyInfo.website || "",
+        phones: Array.isArray(companyInfo.phones)
+          ? companyInfo.phones.join(", ")
+          : companyInfo.phones || "",
+        registeredOffice: companyInfo.registeredOffice || "",
+        manufacturingUnit: companyInfo.manufacturingUnit || "",
       });
     }
-  }, [company, resetCompanyForm]);
+  }, [companyInfo, resetCompanyForm]);
 
   const {
     register: registerPassword,

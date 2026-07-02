@@ -1,4 +1,5 @@
 import pool from "../config/db.js";
+import { normalizePhones } from "../utils/normalizePhones.js";
 
 export const CompanyModel = {
   async getInfo() {
@@ -45,8 +46,9 @@ export const CompanyModel = {
     return true;
   },
 
-  // NEW FUNCTION
   async updateCompany(company) {
+    const phones = normalizePhones(company.phones);
+
     const [rows] = await pool.query(
       "SELECT id FROM company_information LIMIT 1",
     );
@@ -70,15 +72,13 @@ export const CompanyModel = {
         `,
         [
           company.name,
-          company.shortName,
-          company.tagline,
-          company.website,
-          company.email,
-          Array.isArray(company.phones)
-            ? company.phones.join(", ")
-            : company.phones,
-          company.registeredOffice,
-          company.manufacturingUnit,
+          company.shortName ?? null,
+          company.tagline ?? null,
+          company.website ?? null,
+          company.email ?? null,
+          phones,
+          company.registeredOffice ?? null,
+          company.manufacturingUnit ?? null,
         ],
       );
     } else {
@@ -101,15 +101,13 @@ export const CompanyModel = {
         `,
         [
           company.name,
-          company.shortName,
-          company.tagline,
-          company.website,
-          company.email,
-          Array.isArray(company.phones)
-            ? company.phones.join(", ")
-            : company.phones,
-          company.registeredOffice,
-          company.manufacturingUnit,
+          company.shortName ?? null,
+          company.tagline ?? null,
+          company.website ?? null,
+          company.email ?? null,
+          phones,
+          company.registeredOffice ?? null,
+          company.manufacturingUnit ?? null,
           id,
         ],
       );
