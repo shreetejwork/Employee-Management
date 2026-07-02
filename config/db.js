@@ -8,21 +8,34 @@ const pool = mysql.createPool({
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
+
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
+
   enableKeepAlive: true,
   keepAliveInitialDelay: 0,
 });
 
-(async () => {
+/* -------------------------
+   SAFE DB INITIAL CHECK
+-------------------------- */
+export async function testDatabaseConnection() {
   try {
     const connection = await pool.getConnection();
-    console.log("MySQL database connected successfully.");
+
+    await connection.ping();
+
     connection.release();
+
+    console.log("✅ MySQL database connected successfully");
+    return true;
   } catch (error) {
-    console.error("MySQL database connection failed:", error.message);
+    console.error("❌ MySQL connection failed:");
+    console.error(error.message);
+
+    throw new Error("Database connection failed");
   }
-})();
+}
 
 export default pool;

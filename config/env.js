@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-const isProduction = process.env.NODE_ENV === "production";
+export const isProduction = process.env.NODE_ENV === "production";
 
 const REQUIRED_IN_PRODUCTION = [
   "DB_HOST",
@@ -13,16 +13,24 @@ const REQUIRED_IN_PRODUCTION = [
   "FRONTEND_URL",
 ];
 
+/* -------------------------
+   SAFE ENV VALIDATION
+-------------------------- */
 export function validateProductionEnv() {
   if (!isProduction) return;
 
-  const missing = REQUIRED_IN_PRODUCTION.filter((key) => !process.env[key]);
+  const missing = REQUIRED_IN_PRODUCTION.filter(
+    (key) => !process.env[key] || process.env[key].trim() === "",
+  );
 
   if (missing.length > 0) {
+    console.error("❌ Missing environment variables:");
+    missing.forEach((key) => console.error(` - ${key}`));
+
     throw new Error(
-      `Missing required environment variables: ${missing.join(", ")}`,
+      `Production environment misconfigured. Missing: ${missing.join(", ")}`,
     );
   }
-}
 
-export { isProduction };
+  console.log("✅ Production environment validated successfully");
+}

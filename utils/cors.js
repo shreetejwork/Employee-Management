@@ -1,22 +1,31 @@
 export function isAllowedOrigin(origin) {
-  if (!origin) return true;
+  if (!origin) return false;
 
-  const devOrigin = process.env.DEV_FRONTEND_URL;
-  if (process.env.NODE_ENV !== "production" && devOrigin && origin === devOrigin) {
+  const allowedOrigins = [
+    process.env.FRONTEND_URL,
+    process.env.DEV_FRONTEND_URL,
+  ].filter(Boolean);
+
+  // Allow exact matches only
+  if (allowedOrigins.includes(origin)) {
     return true;
   }
 
-  if (process.env.FRONTEND_URL && origin === process.env.FRONTEND_URL) {
-    return true;
-  }
+  // Allow ONLY your specific Vercel deployment (optional strict rule)
+  const allowedVercelProject = process.env.VERCEL_PROJECT_URL;
 
-  try {
-    const url = new URL(origin);
-    if (url.protocol === "https:" && url.hostname.endsWith(".vercel.app")) {
-      return true;
+  if (allowedVercelProject) {
+    try {
+      const url = new URL(origin);
+
+      const allowedUrl = new URL(allowedVercelProject);
+
+      if (url.protocol === "https:" && url.hostname === allowedUrl.hostname) {
+        return true;
+      }
+    } catch {
+      return false;
     }
-  } catch {
-    return false;
   }
 
   return false;
