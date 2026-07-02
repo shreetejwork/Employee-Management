@@ -1,13 +1,15 @@
-import { env } from "../config/env.js";
-
-const DEV_ORIGINS = ["http://localhost:5173", "http://localhost:5174"];
+const DEV_ORIGIN = "http://localhost:5173";
 
 export function isAllowedOrigin(origin) {
   if (!origin) return true;
 
-  if (DEV_ORIGINS.includes(origin)) return true;
+  if (process.env.NODE_ENV !== "production" && origin === DEV_ORIGIN) {
+    return true;
+  }
 
-  if (env.FRONTEND_URL && origin === env.FRONTEND_URL) return true;
+  if (process.env.FRONTEND_URL && origin === process.env.FRONTEND_URL) {
+    return true;
+  }
 
   try {
     const url = new URL(origin);

@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { useCompanyContext } from "../../context/CompanyContext";
 import { useAuthContext } from "../../context/AuthContext";
 import { useToastContext } from "../../context/ToastContext";
+import { formatPhonesForDisplay } from "../../utils/phones";
 import Card from "../../components/ui/Card";
 import Input from "../../components/ui/Input";
 import TextArea from "../../components/ui/TextArea";
@@ -38,9 +39,7 @@ const SettingsPage = () => {
         name: companyInfo.name || "",
         email: companyInfo.email || "",
         website: companyInfo.website || "",
-        phones: Array.isArray(companyInfo.phones)
-          ? companyInfo.phones.join(", ")
-          : companyInfo.phones || "",
+        phones: formatPhonesForDisplay(companyInfo.phones),
         registeredOffice: companyInfo.registeredOffice || "",
         manufacturingUnit: companyInfo.manufacturingUnit || "",
       });

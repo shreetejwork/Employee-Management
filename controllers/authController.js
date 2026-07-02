@@ -1,8 +1,10 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { env } from '../config/env.js';
+import dotenv from 'dotenv';
 import { UserModel } from '../models/user.js';
 import pool from '../config/db.js';
+
+dotenv.config();
 
 export const authController = {
   async login(req, res) {
@@ -22,7 +24,7 @@ export const authController = {
         return res.status(401).json({ success: false, message: 'Invalid username or password' });
       }
 
-      const token = jwt.sign({ id: user.id, username: user.username, role: user.role }, env.JWT_SECRET, {
+      const token = jwt.sign({ id: user.id, username: user.username, role: user.role }, process.env.JWT_SECRET, {
         expiresIn: '24h',
       });
 

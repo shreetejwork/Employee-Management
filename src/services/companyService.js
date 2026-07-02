@@ -1,28 +1,9 @@
 import { api } from "../utils/api";
 import { COMPANY } from "../constants/company";
-
-const parsePhones = (phones) => {
-  if (Array.isArray(phones)) return phones;
-  if (typeof phones === "string" && phones.trim()) {
-    return phones.split(",").map((p) => p.trim());
-  }
-  return COMPANY.phones;
-};
-
-const normalizePhonesForApi = (phones) => {
-  if (Array.isArray(phones)) {
-    return phones
-      .map((phone) => String(phone).trim())
-      .filter(Boolean)
-      .join(", ");
-  }
-
-  if (typeof phones === "string") {
-    return phones.trim();
-  }
-
-  return "";
-};
+import {
+  normalizePhonesForApi,
+  parsePhones,
+} from "../utils/phones";
 
 const withAssets = (info = {}) => ({
   name: info.name || COMPANY.name,
@@ -30,7 +11,7 @@ const withAssets = (info = {}) => ({
   tagline: info.tagline || COMPANY.tagline,
   website: info.website || COMPANY.website,
   email: info.email || COMPANY.email,
-  phones: parsePhones(info.phones),
+  phones: parsePhones(info.phones, COMPANY.phones),
   registeredOffice: info.registeredOffice || COMPANY.registeredOffice,
   manufacturingUnit: info.manufacturingUnit || COMPANY.manufacturingUnit,
   logoIcon: COMPANY.logoIcon,
@@ -61,8 +42,14 @@ export const companyService = {
 
   async updateCompany(companyData) {
     const payload = {
-      ...companyData,
+      name: companyData.name,
+      shortName: companyData.shortName,
+      tagline: companyData.tagline,
+      email: companyData.email,
+      website: companyData.website,
       phones: normalizePhonesForApi(companyData.phones),
+      registeredOffice: companyData.registeredOffice,
+      manufacturingUnit: companyData.manufacturingUnit,
     };
 
     const res = await api.put("/company", payload);
