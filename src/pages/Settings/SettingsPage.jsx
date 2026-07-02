@@ -1,39 +1,51 @@
-import { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
-import { motion } from 'framer-motion';
-import { useCompanyContext } from '../../context/CompanyContext';
-import { useAuthContext } from '../../context/AuthContext';
-import { useToastContext } from '../../context/ToastContext';
-import Card from '../../components/ui/Card';
-import Input from '../../components/ui/Input';
-import TextArea from '../../components/ui/TextArea';
-import Button from '../../components/ui/Button';
+import { useState, useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { motion } from "framer-motion";
+import { useCompanyContext } from "../../context/CompanyContext";
+import { useAuthContext } from "../../context/AuthContext";
+import { useToastContext } from "../../context/ToastContext";
+import Card from "../../components/ui/Card";
+import Input from "../../components/ui/Input";
+import TextArea from "../../components/ui/TextArea";
+import Button from "../../components/ui/Button";
 
 const SettingsPage = () => {
-  const { addresses, updateAddresses } = useCompanyContext();
+  const { company, getCompany, updateCompany } = useCompanyContext();
   const { changePassword } = useAuthContext();
   const { addToast } = useToastContext();
-  const [savingAddresses, setSavingAddresses] = useState(false);
+  const [savingCompany, setSavingCompany] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
 
   const {
-    register: registerAddress,
-    handleSubmit: handleAddressSubmit,
-    reset: resetAddressForm,
-    formState: { errors: addressErrors },
+    register: registerCompany,
+    handleSubmit: handleCompanySubmit,
+    reset: resetCompanyForm,
+    formState: { errors: companyErrors },
   } = useForm({
     defaultValues: {
-      registeredOffice: addresses.registeredOffice,
-      manufacturingUnit: addresses.manufacturingUnit,
+      name: "",
+      email: "",
+      website: "",
+      phones: "",
+      registeredOffice: "",
+      manufacturingUnit: "",
     },
   });
 
   useEffect(() => {
-    resetAddressForm({
-      registeredOffice: addresses.registeredOffice,
-      manufacturingUnit: addresses.manufacturingUnit,
-    });
-  }, [addresses.registeredOffice, addresses.manufacturingUnit, resetAddressForm]);
+    if (company) {
+      resetCompanyForm({
+        name: company.name || "",
+        email: company.email || "",
+        website: company.website || "",
+        phones: Array.isArray(company.phones)
+          ? company.phones.join(", ")
+          : company.phones || "",
+        registeredOffice: company.registeredOffice || "",
+        manufacturingUnit: company.manufacturingUnit || "",
+      });
+    }
+  }, [company, resetCompanyForm]);
 
   const {
     register: registerPassword,
@@ -42,20 +54,22 @@ const SettingsPage = () => {
     reset: resetPasswordForm,
     formState: { errors: passwordErrors },
   } = useForm({
-    defaultValues: { oldPassword: '', newPassword: '', confirmPassword: '' },
+    defaultValues: { oldPassword: "", newPassword: "", confirmPassword: "" },
   });
 
-  const newPassword = watch('newPassword');
+  const newPassword = watch("newPassword");
 
-  const onSaveAddresses = async (data) => {
-    setSavingAddresses(true);
+  const onSaveCompany = async (data) => {
+    setSavingCompany(true);
+
     try {
-      await updateAddresses(data.registeredOffice, data.manufacturingUnit);
-      addToast('Company addresses updated successfully', 'success');
-    } catch {
-      addToast('Failed to update addresses', 'error');
+      await updateCompany(data);
+
+      addToast("Company information updated successfully", "success");
+    } catch (err) {
+      addToast("Failed to update company information", "error");
     } finally {
-      setSavingAddresses(false);
+      setSavingCompany(false);
     }
   };
 
@@ -64,20 +78,24 @@ const SettingsPage = () => {
     try {
       const result = await changePassword(data.oldPassword, data.newPassword);
       if (result.success) {
-        addToast('Password changed successfully', 'success');
+        addToast("Password changed successfully", "success");
         resetPasswordForm();
       } else {
-        addToast(result.message || 'Failed to change password', 'error');
+        addToast(result.message || "Failed to change password", "error");
       }
     } catch {
-      addToast('Failed to change password', 'error');
+      addToast("Failed to change password", "error");
     } finally {
       setChangingPassword(false);
     }
   };
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="space-y-6"
+    >
       <div>
         <h1 className="text-2xl font-bold text-text">Settings</h1>
         <p className="text-text-secondary text-sm mt-1">
@@ -85,37 +103,74 @@ const SettingsPage = () => {
         </p>
       </div>
 
-      <Card title="Company Addresses" subtitle="These addresses appear on salary slips and official documents">
-        <form onSubmit={handleAddressSubmit(onSaveAddresses)} className="space-y-4 max-w-3xl">
+      <Card
+        title="Company Information"
+        subtitle="Update company information used throughout the application."
+      >
+        <form
+          onSubmit={handleCompanySubmit(onSaveCompany)}
+          className="space-y-5 max-w-4xl"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Input
+              label="Company Name"
+              required
+              error={companyErrors.name?.message}
+              {...registerCompany("name", {
+                required: "Company name is required",
+              })}
+            />
+
+            <Input label="Email" type="email" {...registerCompany("email")} />
+
+            <Input label="Website" {...registerCompany("website")} />
+
+            <Input label="Phone Number" {...registerCompany("phones")} />
+          </div>
+
           <TextArea
             label="Registered Office Address"
-            required
             rows={3}
-            error={addressErrors.registeredOffice?.message}
-            {...registerAddress('registeredOffice', { required: 'Registered office address is required' })}
+            required
+            error={companyErrors.registeredOffice?.message}
+            {...registerCompany("registeredOffice", {
+              required: "Registered office is required",
+            })}
           />
+
           <TextArea
             label="Manufacturing Unit Address"
-            required
             rows={3}
-            error={addressErrors.manufacturingUnit?.message}
-            {...registerAddress('manufacturingUnit', { required: 'Manufacturing unit address is required' })}
+            required
+            error={companyErrors.manufacturingUnit?.message}
+            {...registerCompany("manufacturingUnit", {
+              required: "Manufacturing unit is required",
+            })}
           />
-          <Button type="submit" loading={savingAddresses}>
-            Save Addresses
+
+          <Button type="submit" loading={savingCompany}>
+            Save Company Information
           </Button>
         </form>
       </Card>
 
-      <Card title="Change Admin Password" subtitle="Update the login password for the admin account">
-        <form onSubmit={handlePasswordSubmit(onChangePassword)} className="space-y-4 max-w-md">
+      <Card
+        title="Change Admin Password"
+        subtitle="Update the login password for the admin account"
+      >
+        <form
+          onSubmit={handlePasswordSubmit(onChangePassword)}
+          className="space-y-4 max-w-md"
+        >
           <Input
             label="Current Password"
             type="password"
             required
             autoComplete="current-password"
             error={passwordErrors.oldPassword?.message}
-            {...registerPassword('oldPassword', { required: 'Current password is required' })}
+            {...registerPassword("oldPassword", {
+              required: "Current password is required",
+            })}
           />
           <Input
             label="New Password"
@@ -123,9 +178,12 @@ const SettingsPage = () => {
             required
             autoComplete="new-password"
             error={passwordErrors.newPassword?.message}
-            {...registerPassword('newPassword', {
-              required: 'New password is required',
-              minLength: { value: 6, message: 'Password must be at least 6 characters' },
+            {...registerPassword("newPassword", {
+              required: "New password is required",
+              minLength: {
+                value: 6,
+                message: "Password must be at least 6 characters",
+              },
             })}
           />
           <Input
@@ -134,9 +192,10 @@ const SettingsPage = () => {
             required
             autoComplete="new-password"
             error={passwordErrors.confirmPassword?.message}
-            {...registerPassword('confirmPassword', {
-              required: 'Please confirm your new password',
-              validate: (value) => value === newPassword || 'Passwords do not match',
+            {...registerPassword("confirmPassword", {
+              required: "Please confirm your new password",
+              validate: (value) =>
+                value === newPassword || "Passwords do not match",
             })}
           />
           <Button type="submit" loading={changingPassword}>

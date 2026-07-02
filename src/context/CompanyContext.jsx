@@ -1,6 +1,12 @@
-import { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { COMPANY } from '../constants/company';
-import { companyService } from '../services/companyService';
+import {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useEffect,
+} from "react";
+import { COMPANY } from "../constants/company";
+import { companyService } from "../services/companyService";
 
 const CompanyContext = createContext(null);
 
@@ -19,7 +25,7 @@ export const CompanyProvider = ({ children }) => {
       setCompanyInfo(info);
       return info;
     } catch (err) {
-      setError(err.message || 'Failed to load company information');
+      setError(err.message || "Failed to load company information");
       return null;
     } finally {
       setLoading(false);
@@ -30,13 +36,11 @@ export const CompanyProvider = ({ children }) => {
     loadCompanyInfo();
   }, [loadCompanyInfo]);
 
-  const updateAddresses = useCallback(async (registeredOffice, manufacturingUnit) => {
-    const updated = await companyService.updateAddresses(registeredOffice, manufacturingUnit);
-    setCompanyInfo((prev) => ({
-      ...prev,
-      registeredOffice: updated.registeredOffice,
-      manufacturingUnit: updated.manufacturingUnit,
-    }));
+  const updateCompany = useCallback(async (companyData) => {
+    const updated = await companyService.updateCompany(companyData);
+
+    setCompanyInfo(updated);
+
     return updated;
   }, []);
 
@@ -44,14 +48,18 @@ export const CompanyProvider = ({ children }) => {
     <CompanyContext.Provider
       value={{
         companyInfo,
+
         addresses: {
           registeredOffice: companyInfo.registeredOffice,
           manufacturingUnit: companyInfo.manufacturingUnit,
         },
+
         loading,
         error,
+
         loadCompanyInfo,
-        updateAddresses,
+
+        updateCompany,
       }}
     >
       {children}
@@ -61,6 +69,7 @@ export const CompanyProvider = ({ children }) => {
 
 export const useCompanyContext = () => {
   const context = useContext(CompanyContext);
-  if (!context) throw new Error('useCompanyContext must be used within CompanyProvider');
+  if (!context)
+    throw new Error("useCompanyContext must be used within CompanyProvider");
   return context;
 };

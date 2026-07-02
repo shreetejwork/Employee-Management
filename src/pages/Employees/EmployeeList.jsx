@@ -1,25 +1,34 @@
-import { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { IoEyeOutline, IoCreateOutline, IoTrashOutline, IoPersonAddOutline } from 'react-icons/io5';
-import { useEmployeeContext } from '../../context/EmployeeContext';
-import { employeeService } from '../../services/employeeService';
-import { useToastContext } from '../../context/ToastContext';
-import { useDebounce } from '../../hooks/useDebounce';
-import { usePagination } from '../../hooks/usePagination';
-import { DEPARTMENTS, GRADES, EMPLOYEE_STATUS } from '../../constants/formOptions';
-import { ROUTES } from '../../constants/routes';
-import { formatCurrency, formatDate } from '../../utils/formatters';
-import Card from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
-import SearchInput from '../../components/ui/SearchInput';
-import Select from '../../components/ui/Select';
-import Button from '../../components/ui/Button';
-import Badge from '../../components/ui/Badge';
-import Avatar from '../../components/ui/Avatar';
-import Pagination from '../../components/ui/Pagination';
-import ConfirmDialog from '../../components/ui/ConfirmDialog';
-import EmptyState from '../../components/ui/EmptyState';
-import { TableSkeleton } from '../../components/ui/LoadingSkeleton';
+import { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  IoEyeOutline,
+  IoCreateOutline,
+  IoTrashOutline,
+  IoPersonAddOutline,
+} from "react-icons/io5";
+import { useEmployeeContext } from "../../context/EmployeeContext";
+import { employeeService } from "../../services/employeeService";
+import { useToastContext } from "../../context/ToastContext";
+import { useDebounce } from "../../hooks/useDebounce";
+import { usePagination } from "../../hooks/usePagination";
+import {
+  DEPARTMENTS,
+  GRADES,
+  EMPLOYEE_STATUS,
+} from "../../constants/formOptions";
+import { ROUTES } from "../../constants/routes";
+import { formatCurrency, formatDate } from "../../utils/formatters";
+import Card from "../../components/ui/Card";
+import Table from "../../components/ui/Table";
+import SearchInput from "../../components/ui/SearchInput";
+import Select from "../../components/ui/Select";
+import Button from "../../components/ui/Button";
+import Badge from "../../components/ui/Badge";
+import Avatar from "../../components/ui/Avatar";
+import Pagination from "../../components/ui/Pagination";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
+import EmptyState from "../../components/ui/EmptyState";
+import { TableSkeleton } from "../../components/ui/LoadingSkeleton";
 
 const computeTotalSalary = (row) =>
   (Number(row.basicPay) || 0) +
@@ -32,16 +41,23 @@ const computeTotalSalary = (row) =>
   (Number(row.otherAllowances) || 0);
 
 const EmployeeList = () => {
-  const { employees, loading, error, filterEmployees, deleteEmployee, fetchEmployees } = useEmployeeContext();
+  const {
+    employees,
+    loading,
+    error,
+    filterEmployees,
+    deleteEmployee,
+    fetchEmployees,
+  } = useEmployeeContext();
   const { addToast } = useToastContext();
   const navigate = useNavigate();
 
-  const [search, setSearch] = useState('');
-  const [department, setDepartment] = useState('');
-  const [status, setStatus] = useState('');
-  const [grade, setGrade] = useState('');
-  const [sortField, setSortField] = useState('fullName');
-  const [sortOrder, setSortOrder] = useState('asc');
+  const [search, setSearch] = useState("");
+  const [department, setDepartment] = useState("");
+  const [status, setStatus] = useState("");
+  const [grade, setGrade] = useState("");
+  const [sortField, setSortField] = useState("fullName");
+  const [sortOrder, setSortOrder] = useState("asc");
   const [deleteId, setDeleteId] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [fetchError, setFetchError] = useState(null);
@@ -51,16 +67,30 @@ const EmployeeList = () => {
   useEffect(() => {
     setFetchError(null);
     fetchEmployees().catch((err) => {
-      setFetchError(err.message || 'Failed to load employees from database');
+      setFetchError(err.message || "Failed to load employees from database");
     });
   }, [fetchEmployees]);
 
   const filtered = useMemo(() => {
-    const result = filterEmployees({ search: debouncedSearch, department, status, grade });
+    const result = filterEmployees({
+      search: debouncedSearch,
+      department,
+      status,
+      grade,
+    });
     return employeeService.sortEmployees(result, sortField, sortOrder);
-  }, [filterEmployees, debouncedSearch, department, status, grade, sortField, sortOrder]);
+  }, [
+    filterEmployees,
+    debouncedSearch,
+    department,
+    status,
+    grade,
+    sortField,
+    sortOrder,
+  ]);
 
-  const { currentPage, totalPages, paginatedItems, goToPage, resetPage } = usePagination(filtered, 10);
+  const { currentPage, totalPages, paginatedItems, goToPage, resetPage } =
+    usePagination(filtered, 10);
 
   useEffect(() => {
     resetPage();
@@ -68,10 +98,10 @@ const EmployeeList = () => {
 
   const handleSort = (field) => {
     if (sortField === field) {
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
     } else {
       setSortField(field);
-      setSortOrder('asc');
+      setSortOrder("asc");
     }
   };
 
@@ -80,68 +110,72 @@ const EmployeeList = () => {
     setDeleting(true);
     try {
       await deleteEmployee(deleteId);
-      addToast('Employee deleted successfully', 'success');
+      addToast("Employee deleted successfully", "success");
       setDeleteId(null);
     } catch (err) {
-      addToast(err.message || 'Failed to delete employee', 'error');
+      addToast(err.message || "Failed to delete employee", "error");
     } finally {
       setDeleting(false);
     }
   };
 
   const columns = [
-    { key: 'employeeId', label: 'Employee ID', sortable: true, className: 'whitespace-nowrap' },
     {
-      key: 'photo',
-      label: 'Photo',
+      key: "employeeId",
+      label: "Employee ID",
+      sortable: true,
+      className: "whitespace-nowrap",
+    },
+    {
+      key: "photo",
+      label: "Photo",
       render: (row) => <Avatar src={row.photo} name={row.fullName} size="sm" />,
     },
-    { key: 'fullName', label: 'Employee Name', sortable: true, className: 'whitespace-nowrap' },
-    { key: 'department', label: 'Department', sortable: true, className: 'whitespace-nowrap' },
-    { key: 'designation', label: 'Designation', sortable: true, className: 'whitespace-nowrap' },
-    { key: 'email', label: 'Email', sortable: true, className: 'whitespace-nowrap' },
-    { key: 'mobile', label: 'Mobile', sortable: true, className: 'whitespace-nowrap' },
-    { key: 'panNumber', label: 'PAN', className: 'whitespace-nowrap' },
-    { key: 'aadharNumber', label: 'Aadhaar', className: 'whitespace-nowrap' },
     {
-      key: 'currentAddress',
-      label: 'Address',
-      render: (row) => (
-        <span className="max-w-[200px] block truncate" title={row.currentAddress}>
-          {row.currentAddress}
-        </span>
-      ),
-    },
-    {
-      key: 'joiningDate',
-      label: 'Joining Date',
+      key: "fullName",
+      label: "Employee Name",
       sortable: true,
-      className: 'whitespace-nowrap',
-      render: (row) => formatDate(row.joiningDate),
+      className: "whitespace-nowrap",
     },
     {
-      key: 'salary',
-      label: 'Salary',
-      className: 'whitespace-nowrap',
+      key: "department",
+      label: "Department",
+      sortable: true,
+      className: "whitespace-nowrap",
+    },
+    {
+      key: "designation",
+      label: "Designation",
+      sortable: true,
+      className: "whitespace-nowrap",
+    },
+    {
+      key: "salary",
+      label: "Salary",
+      className: "whitespace-nowrap",
       render: (row) => formatCurrency(computeTotalSalary(row)),
     },
-    { key: 'bankName', label: 'Bank Name', className: 'whitespace-nowrap' },
-    { key: 'accountNumber', label: 'Account No.', className: 'whitespace-nowrap' },
-    { key: 'ifscCode', label: 'IFSC', className: 'whitespace-nowrap' },
-    { key: 'grade', label: 'Grade', sortable: true, className: 'whitespace-nowrap' },
     {
-      key: 'status',
-      label: 'Status',
+      key: "grade",
+      label: "Grade",
       sortable: true,
-      className: 'whitespace-nowrap',
+      className: "whitespace-nowrap",
+    },
+    {
+      key: "status",
+      label: "Status",
+      sortable: true,
+      className: "whitespace-nowrap",
       render: (row) => (
-        <Badge variant={row.status === 'Active' ? 'success' : 'secondary'}>{row.status}</Badge>
+        <Badge variant={row.status === "Active" ? "success" : "secondary"}>
+          {row.status}
+        </Badge>
       ),
     },
     {
-      key: 'actions',
-      label: 'Actions',
-      className: 'whitespace-nowrap',
+      key: "actions",
+      label: "Actions",
+      className: "whitespace-nowrap",
       render: (row) => (
         <div className="flex items-center gap-1">
           <button
@@ -211,7 +245,10 @@ const EmployeeList = () => {
           placeholder="All Grades"
           containerClassName="w-full sm:w-36"
         />
-        <Button icon={<IoPersonAddOutline />} onClick={() => navigate(ROUTES.EMPLOYEE_ADD)}>
+        <Button
+          icon={<IoPersonAddOutline />}
+          onClick={() => navigate(ROUTES.EMPLOYEE_ADD)}
+        >
           Add Employee
         </Button>
       </div>
@@ -222,7 +259,10 @@ const EmployeeList = () => {
             title="No Employees Yet"
             description="Start by adding your first employee to the system."
             action={
-              <Button icon={<IoPersonAddOutline />} onClick={() => navigate(ROUTES.EMPLOYEE_ADD)}>
+              <Button
+                icon={<IoPersonAddOutline />}
+                onClick={() => navigate(ROUTES.EMPLOYEE_ADD)}
+              >
                 Add Employee
               </Button>
             }
@@ -237,7 +277,11 @@ const EmployeeList = () => {
               sortOrder={sortOrder}
               emptyMessage="No employees match your filters"
             />
-            <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={goToPage} />
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={goToPage}
+            />
           </>
         )}
       </Card>

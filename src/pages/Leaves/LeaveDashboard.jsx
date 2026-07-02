@@ -43,10 +43,12 @@ const LeaveDashboard = () => {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard title="Total Leaves" value={stats.total} icon={<IoCalendarOutline size={22} />} color="primary" />
-        <StatCard title="Pending" value={stats.pending} icon={<IoTimeOutline size={22} />} color="warning" />
-        <StatCard title="Approved" value={stats.approved} icon={<IoCheckmarkCircleOutline size={22} />} color="success" />
-        <StatCard title="Rejected" value={stats.rejected} icon={<IoCloseCircleOutline size={22} />} color="danger" />
+        <StatCard
+          title="Total Leaves"
+          value={stats.total}
+          icon={<IoCalendarOutline size={22} />}
+          color="primary"
+        />
       </div>
 
       <Card title="Recent Leaves" noPadding>

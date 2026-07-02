@@ -87,7 +87,11 @@ const DashboardHome = () => {
   ];
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="space-y-6"
+    >
       <div>
         <h1 className="text-2xl font-bold text-text">Dashboard</h1>
         <p className="text-text-secondary text-sm mt-1">
@@ -96,12 +100,36 @@ const DashboardHome = () => {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-        <StatCard title="Total Employees" value={data.totalEmployees} icon={<IoPeopleOutline size={22} />} color="primary" />
-        <StatCard title="Active Employees" value={data.activeEmployees} icon={<IoCheckmarkCircleOutline size={22} />} color="success" />
-        <StatCard title="Inactive Employees" value={data.inactiveEmployees} icon={<IoCloseCircleOutline size={22} />} color="secondary" />
-        <StatCard title="Salary Slips Generated" value={data.salarySlipsGenerated} icon={<IoWalletOutline size={22} />} color="success" />
-        <StatCard title="Joined This Month" value={data.employeesJoinedThisMonth} icon={<IoPersonAddOutline size={22} />} color="primary" />
-        <StatCard title="Pending Leaves" value={data.pendingLeaves} icon={<IoCalendarOutline size={22} />} color="warning" />
+        <StatCard
+          title="Total Employees"
+          value={data.totalEmployees}
+          icon={<IoPeopleOutline size={22} />}
+          color="primary"
+        />
+        <StatCard
+          title="Active Employees"
+          value={data.activeEmployees}
+          icon={<IoCheckmarkCircleOutline size={22} />}
+          color="success"
+        />
+        <StatCard
+          title="Inactive Employees"
+          value={data.inactiveEmployees}
+          icon={<IoCloseCircleOutline size={22} />}
+          color="secondary"
+        />
+        <StatCard
+          title="Salary Slips Generated"
+          value={data.salarySlipsGenerated}
+          icon={<IoWalletOutline size={22} />}
+          color="success"
+        />
+        <StatCard
+          title="Joined This Month"
+          value={data.employeesJoinedThisMonth}
+          icon={<IoPersonAddOutline size={22} />}
+          color="primary"
+        />
       </div>
 
       {company && (
@@ -113,23 +141,23 @@ const DashboardHome = () => {
             </div>
             <div>
               <p className="text-xs text-text-secondary">Email</p>
-              <p className="font-medium">{company.email || '-'}</p>
+              <p className="font-medium">{company.email || "-"}</p>
             </div>
             <div>
               <p className="text-xs text-text-secondary">Website</p>
-              <p className="font-medium">{company.website || '-'}</p>
+              <p className="font-medium">{company.website || "-"}</p>
             </div>
             <div>
               <p className="text-xs text-text-secondary">Phone</p>
-              <p className="font-medium">{company.phones || '-'}</p>
+              <p className="font-medium">{company.phones || "-"}</p>
             </div>
             <div className="md:col-span-2">
               <p className="text-xs text-text-secondary">Registered Office</p>
-              <p className="font-medium">{company.registeredOffice || '-'}</p>
+              <p className="font-medium">{company.registeredOffice || "-"}</p>
             </div>
             <div className="md:col-span-2">
               <p className="text-xs text-text-secondary">Manufacturing Unit</p>
-              <p className="font-medium">{company.manufacturingUnit || '-'}</p>
+              <p className="font-medium">{company.manufacturingUnit || "-"}</p>
             </div>
           </div>
         </Card>
@@ -137,13 +165,24 @@ const DashboardHome = () => {
 
       <Card title="Quick Actions" noPadding>
         <div className="flex flex-wrap gap-3 p-5">
-          <Button icon={<IoPersonAddOutline />} onClick={() => navigate(ROUTES.EMPLOYEE_ADD)}>
+          <Button
+            icon={<IoPersonAddOutline />}
+            onClick={() => navigate(ROUTES.EMPLOYEE_ADD)}
+          >
             Add Employee
           </Button>
-          <Button variant="outline" icon={<IoDocumentTextOutline />} onClick={() => navigate(ROUTES.SALARY_GENERATE)}>
+          <Button
+            variant="outline"
+            icon={<IoDocumentTextOutline />}
+            onClick={() => navigate(ROUTES.SALARY_GENERATE)}
+          >
             Generate Salary Slip
           </Button>
-          <Button variant="outline" icon={<IoCalendarOutline />} onClick={() => navigate(ROUTES.LEAVES)}>
+          <Button
+            variant="outline"
+            icon={<IoCalendarOutline />}
+            onClick={() => navigate(ROUTES.LEAVES)}
+          >
             Leave Management
           </Button>
         </div>
@@ -153,25 +192,41 @@ const DashboardHome = () => {
         <Card
           title="Recent Employees"
           action={
-            <Button variant="ghost" size="sm" onClick={() => navigate(ROUTES.EMPLOYEES)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate(ROUTES.EMPLOYEES)}
+            >
               View All
             </Button>
           }
           noPadding
         >
-          <Table columns={employeeColumns} data={data.recentEmployees || []} emptyMessage="No employees added yet" />
+          <Table
+            columns={employeeColumns}
+            data={data.recentEmployees || []}
+            emptyMessage="No employees added yet"
+          />
         </Card>
 
         <Card
           title="Recent Salary Slips"
           action={
-            <Button variant="ghost" size="sm" onClick={() => navigate(ROUTES.SALARY_HISTORY)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate(ROUTES.SALARY_HISTORY)}
+            >
               View All
             </Button>
           }
           noPadding
         >
-          <Table columns={salaryColumns} data={data.recentSalarySlips || []} emptyMessage="No salary slips generated yet" />
+          <Table
+            columns={salaryColumns}
+            data={data.recentSalarySlips || []}
+            emptyMessage="No salary slips generated yet"
+          />
         </Card>
       </div>
     </motion.div>

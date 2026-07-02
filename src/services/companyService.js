@@ -1,10 +1,10 @@
-import { api } from '../utils/api';
-import { COMPANY } from '../constants/company';
+import { api } from "../utils/api";
+import { COMPANY } from "../constants/company";
 
 const parsePhones = (phones) => {
   if (Array.isArray(phones)) return phones;
-  if (typeof phones === 'string' && phones.trim()) {
-    return phones.split(',').map((p) => p.trim());
+  if (typeof phones === "string" && phones.trim()) {
+    return phones.split(",").map((p) => p.trim());
   }
   return COMPANY.phones;
 };
@@ -26,7 +26,7 @@ const withAssets = (info = {}) => ({
 
 export const companyService = {
   async getCompanyInfo() {
-    const res = await api.get('/company');
+    const res = await api.get("/company");
     if (res.success && res.data) {
       return withAssets(res.data);
     }
@@ -34,10 +34,23 @@ export const companyService = {
   },
 
   async updateAddresses(registeredOffice, manufacturingUnit) {
-    const res = await api.put('/company/addresses', { registeredOffice, manufacturingUnit });
+    const res = await api.put("/company/addresses", {
+      registeredOffice,
+      manufacturingUnit,
+    });
     return {
       registeredOffice: res.data.registeredOffice,
       manufacturingUnit: res.data.manufacturingUnit,
     };
+  },
+
+  async updateCompany(companyData) {
+    const res = await api.put("/company", companyData);
+
+    if (res.success && res.data) {
+      return withAssets(res.data);
+    }
+
+    return withAssets(companyData);
   },
 };
