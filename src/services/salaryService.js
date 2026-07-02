@@ -1,27 +1,33 @@
-import { api } from '../utils/api';
-import { MONTHS } from '../constants/formOptions';
+import { api } from "../utils/api";
+import { MONTHS } from "../constants/formOptions";
 import {
   calculateSalary,
   countSundaysInMonth,
   getCumulativePresentDays,
   getDaysInMonth,
   getWorkingDays,
-} from '../utils/salaryCalculations';
+} from "../utils/salaryCalculations";
 
-const buildSlipContext = (slipData, employee, salarySlips = [], excludeSlipId = null) => {
+const buildSlipContext = (
+  slipData,
+  employee,
+  salarySlips = [],
+  excludeSlipId = null,
+) => {
   const monthIndex = Number(slipData.salaryMonth ?? 0);
   const year = Number(slipData.salaryYear) || new Date().getFullYear();
   const month = monthIndex + 1;
   const totalDays = slipData.totalDays ?? getDaysInMonth(month, year);
   const sundays = slipData.sundays ?? countSundaysInMonth(month, year);
   const workingDays = slipData.workingDays ?? getWorkingDays(month, year);
-  const miscEarnings = (Number(slipData.bonus) || 0) + (Number(slipData.incentive) || 0);
+  const miscEarnings =
+    (Number(slipData.bonus) || 0) + (Number(slipData.incentive) || 0);
   const cumulativePresentDays = getCumulativePresentDays(
     salarySlips,
     employee.employeeId,
     year,
     slipData.presentDays,
-    excludeSlipId
+    excludeSlipId,
   );
 
   const calculations = calculateSalary({
@@ -59,7 +65,7 @@ const buildSlipContext = (slipData, employee, salarySlips = [], excludeSlipId = 
 
 export const salaryService = {
   async getSalaryHistory() {
-    const res = await api.get('/salaries/history');
+    const res = await api.get("/salaries/history");
     return (res.data || []).map((slip) => ({
       ...slip,
       salaryMonthName: slip.salaryMonthName || MONTHS[slip.salaryMonth],
@@ -68,15 +74,21 @@ export const salaryService = {
 
   async prefill(employeeId, month, year) {
     const res = await api.get(
-      `/salaries/prefill?employeeId=${encodeURIComponent(employeeId)}&month=${month}&year=${year}`
+      `/salaries/prefill?employeeId=${encodeURIComponent(employeeId)}&month=${month}&year=${year}`,
     );
     return res.data;
   },
 
   async generateSalarySlip(slipData, employee, salarySlips = []) {
     const monthIndex = Number(slipData.salaryMonth ?? 0);
-    const { totalDays, sundays, workingDays, miscEarnings, cumulativePresentDays, calculations } =
-      buildSlipContext(slipData, employee, salarySlips);
+    const {
+      totalDays,
+      sundays,
+      workingDays,
+      miscEarnings,
+      cumulativePresentDays,
+      calculations,
+    } = buildSlipContext(slipData, employee, salarySlips);
 
     const payload = {
       employee_id: employee.id,
@@ -111,7 +123,7 @@ export const salaryService = {
       ...calculations,
     };
 
-    const res = await api.post('/salaries/generate', payload);
+    const res = await api.post("/salaries/generate", payload);
     return {
       ...res.data,
       salaryMonthName: MONTHS[monthIndex],
@@ -124,11 +136,13 @@ export const salaryService = {
   },
 
   calculatePreview(slipData, employee, salarySlips = []) {
-    const { totalDays, sundays, workingDays, cumulativePresentDays, calculations } = buildSlipContext(
-      slipData,
-      employee,
-      salarySlips
-    );
+    const {
+      totalDays,
+      sundays,
+      workingDays,
+      cumulativePresentDays,
+      calculations,
+    } = buildSlipContext(slipData, employee, salarySlips);
 
     return {
       totalDays,
@@ -139,8 +153,15 @@ export const salaryService = {
     };
   },
 
-  async sendSalarySlipEmail({ employeeEmail, employeeName, monthName, year, pdfBase64, companyName }) {
-    const res = await api.post('/salaries/send-email', {
+  async sendSalarySlipEmail({
+    employeeEmail,
+    employeeName,
+    monthName,
+    year,
+    pdfBase64,
+    companyName,
+  }) {
+    const res = await api.post("/salaries/send-email", {
       employeeEmail,
       employeeName,
       monthName,
