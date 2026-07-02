@@ -14,34 +14,6 @@ export const companyController = {
     }
   },
 
-  async updateAddresses(req, res) {
-    const { registeredOffice, manufacturingUnit } = req.body;
-    if (!registeredOffice || !manufacturingUnit) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Both registered office and manufacturing unit are required",
-        });
-    }
-
-    try {
-      await CompanyModel.updateAddresses(registeredOffice, manufacturingUnit);
-      return res.status(200).json({
-        success: true,
-        data: { registeredOffice, manufacturingUnit },
-      });
-    } catch (error) {
-      console.error("Error updating company addresses:", error);
-      return res
-        .status(500)
-        .json({
-          success: false,
-          message: "Failed to update company addresses",
-        });
-    }
-  },
-
   async updateCompany(req, res) {
     const {
       name,
@@ -54,23 +26,30 @@ export const companyController = {
       manufacturingUnit,
     } = req.body;
 
-    if (!name) {
+    if (!name?.trim()) {
       return res.status(400).json({
         success: false,
         message: "Company name is required",
       });
     }
 
+    if (!registeredOffice?.trim() || !manufacturingUnit?.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Registered office and manufacturing unit are required",
+      });
+    }
+
     try {
       const updatedCompany = await CompanyModel.updateCompany({
-        name,
-        shortName,
-        tagline,
-        website,
-        email,
+        name: name.trim(),
+        shortName: shortName?.trim() || null,
+        tagline: tagline?.trim() || null,
+        website: website?.trim() || null,
+        email: email?.trim() || null,
         phones: normalizePhones(phones),
-        registeredOffice,
-        manufacturingUnit,
+        registeredOffice: registeredOffice.trim(),
+        manufacturingUnit: manufacturingUnit.trim(),
       });
 
       return res.status(200).json({

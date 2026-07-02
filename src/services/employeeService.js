@@ -1,14 +1,15 @@
-import { api } from '../utils/api';
+import { api } from "../utils/api";
+import { sanitizeEmployeePhoneFields } from "../utils/phones";
 
 export const employeeService = {
   async getEmployees(filters = {}) {
     const params = new URLSearchParams();
-    if (filters.search) params.append('search', filters.search);
-    if (filters.department) params.append('department', filters.department);
-    if (filters.status) params.append('status', filters.status);
-    if (filters.grade) params.append('grade', filters.grade);
+    if (filters.search) params.append("search", filters.search);
+    if (filters.department) params.append("department", filters.department);
+    if (filters.status) params.append("status", filters.status);
+    if (filters.grade) params.append("grade", filters.grade);
 
-    const queryStr = params.toString() ? `?${params.toString()}` : '';
+    const queryStr = params.toString() ? `?${params.toString()}` : "";
     const res = await api.get(`/employees${queryStr}`);
     return res.data || [];
   },
@@ -19,17 +20,23 @@ export const employeeService = {
   },
 
   async getNextEmployeeId() {
-    const res = await api.get('/employees/next-id');
+    const res = await api.get("/employees/next-id");
     return res.data;
   },
 
   async addEmployee(employeeData) {
-    const res = await api.post('/employees', employeeData);
+    const res = await api.post(
+      "/employees",
+      sanitizeEmployeePhoneFields(employeeData),
+    );
     return res.data;
   },
 
   async updateEmployee(id, employeeData) {
-    const res = await api.put(`/employees/${id}`, employeeData);
+    const res = await api.put(
+      `/employees/${id}`,
+      sanitizeEmployeePhoneFields(employeeData),
+    );
     return res.data;
   },
 
@@ -38,7 +45,6 @@ export const employeeService = {
     return res.success;
   },
 
-  // Client-side helper methods for filtering/sorting
   filterEmployees(employees, { search, department, status, grade }) {
     return employees.filter((emp) => {
       const matchesSearch =
@@ -60,18 +66,18 @@ export const employeeService = {
     return [...employees].sort((a, b) => {
       let aVal = a[sortField];
       let bVal = b[sortField];
-      if (sortField === 'basicPay') {
+      if (sortField === "basicPay") {
         aVal = Number(aVal) || 0;
         bVal = Number(bVal) || 0;
-      } else if (sortField === 'joiningDate') {
+      } else if (sortField === "joiningDate") {
         aVal = new Date(aVal);
         bVal = new Date(bVal);
       } else {
-        aVal = String(aVal || '').toLowerCase();
-        bVal = String(bVal || '').toLowerCase();
+        aVal = String(aVal || "").toLowerCase();
+        bVal = String(bVal || "").toLowerCase();
       }
-      if (aVal < bVal) return sortOrder === 'asc' ? -1 : 1;
-      if (aVal > bVal) return sortOrder === 'asc' ? 1 : -1;
+      if (aVal < bVal) return sortOrder === "asc" ? -1 : 1;
+      if (aVal > bVal) return sortOrder === "asc" ? 1 : -1;
       return 0;
     });
   },

@@ -1,9 +1,8 @@
-const DEV_ORIGIN = "http://localhost:5173";
-
 export function isAllowedOrigin(origin) {
   if (!origin) return true;
 
-  if (process.env.NODE_ENV !== "production" && origin === DEV_ORIGIN) {
+  const devOrigin = process.env.DEV_FRONTEND_URL;
+  if (process.env.NODE_ENV !== "production" && devOrigin && origin === devOrigin) {
     return true;
   }
 

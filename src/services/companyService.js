@@ -29,17 +29,6 @@ export const companyService = {
     return withAssets();
   },
 
-  async updateAddresses(registeredOffice, manufacturingUnit) {
-    const res = await api.put("/company/addresses", {
-      registeredOffice,
-      manufacturingUnit,
-    });
-    return {
-      registeredOffice: res.data.registeredOffice,
-      manufacturingUnit: res.data.manufacturingUnit,
-    };
-  },
-
   async updateCompany(companyData) {
     const payload = {
       name: companyData.name,

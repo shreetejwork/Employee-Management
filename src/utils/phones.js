@@ -16,6 +16,9 @@ export function normalizePhonesForApi(phones) {
   return "";
 }
 
+/** Alias matching backend utility name. */
+export const normalizePhones = normalizePhonesForApi;
+
 /**
  * Parse phones from API/DB into a display-friendly array.
  */
@@ -44,4 +47,18 @@ export function formatPhonesForDisplay(phones) {
   }
 
   return "";
+}
+
+const PHONE_FIELDS = ["mobile", "emergencyContactNumber"];
+
+export function sanitizeEmployeePhoneFields(data = {}) {
+  const sanitized = { ...data };
+
+  for (const field of PHONE_FIELDS) {
+    if (sanitized[field] !== undefined && sanitized[field] !== null) {
+      sanitized[field] = normalizePhonesForApi(sanitized[field]);
+    }
+  }
+
+  return sanitized;
 }

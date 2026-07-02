@@ -10,42 +10,6 @@ export const CompanyModel = {
     return rows[0] || null;
   },
 
-  async updateAddresses(registeredOffice, manufacturingUnit) {
-    const [rows] = await pool.query(
-      "SELECT id FROM company_information LIMIT 1",
-    );
-
-    if (rows.length === 0) {
-      const [result] = await pool.query(
-        `INSERT INTO company_information
-        (name, shortName, registeredOffice, manufacturingUnit)
-        VALUES (?, ?, ?, ?)`,
-        [
-          "WinRender Systems LLP.",
-          "WinRender",
-          registeredOffice,
-          manufacturingUnit,
-        ],
-      );
-
-      return result.insertId;
-    }
-
-    const id = rows[0].id;
-
-    await pool.query(
-      `UPDATE company_information
-       SET
-          registeredOffice = ?,
-          manufacturingUnit = ?,
-          updated_at = CURRENT_TIMESTAMP
-       WHERE id = ?`,
-      [registeredOffice, manufacturingUnit, id],
-    );
-
-    return true;
-  },
-
   async updateCompany(company) {
     const phones = normalizePhones(company.phones);
 
