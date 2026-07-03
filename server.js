@@ -84,12 +84,31 @@ app.use("/api/dashboard", dashboardRoutes);
 -------------------------- */
 const distPath = path.join(__dirname, "dist");
 
-/* 1. Serve static files FIRST */
-app.use(express.static(distPath));
+/* -------------------------
+   1. Serve static files properly
+-------------------------- */
+app.use(
+  express.static(distPath, {
+    extensions: ["html"],
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith(".js")) {
+        res.setHeader("Content-Type", "application/javascript");
+      }
+      if (filePath.endsWith(".css")) {
+        res.setHeader("Content-Type", "text/css");
+      }
+    },
+  }),
+);
 
-/* 2. SPA fallback LAST (IMPORTANT FIX) */
-app.get("*", (req, res) => {
-  if (req.path.startsWith("/api")) return res.status(404).end();
+/* -------------------------
+   2. SPA fallback (after API + static files)
+-------------------------- */
+app.get("*", (req, res, next) => {
+  if (req.path.startsWith("/api")) return next();
+
+  // DO NOT override real files like .js, .css, .png
+  if (req.path.includes(".")) return next();
 
   res.sendFile(path.join(distPath, "index.html"));
 });
