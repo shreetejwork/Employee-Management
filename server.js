@@ -82,37 +82,31 @@ app.use("/api/dashboard", dashboardRoutes);
 /* -------------------------
    FRONTEND (FIXED STATIC HANDLING)
 -------------------------- */
+
 const distPath = path.join(__dirname, "dist");
 
-/* -------------------------
-   1. Serve static files properly
--------------------------- */
+// 1. Serve static files FIRST (VERY IMPORTANT)
 app.use(
   express.static(distPath, {
     extensions: ["html"],
-    setHeaders: (res, filePath) => {
-      if (filePath.endsWith(".js")) {
-        res.setHeader("Content-Type", "application/javascript");
-      }
-      if (filePath.endsWith(".css")) {
-        res.setHeader("Content-Type", "text/css");
-      }
-    },
+    maxAge: "1y",
   }),
 );
 
-/* -------------------------
-   2. SPA fallback (after API + static files)
--------------------------- */
+// 2. Explicitly block SPA fallback for real asset files
 app.get("*", (req, res, next) => {
   if (req.path.startsWith("/api")) return next();
 
-  // DO NOT override real files like .js, .css, .png
-  if (req.path.includes(".")) return next();
+  // IMPORTANT: allow real static files (css, js, images, fonts, etc.)
+  const ext = path.extname(req.path);
 
+  if (ext) {
+    return res.status(404).end(); // DO NOT return index.html for assets
+  }
+
+  // SPA fallback only for routes like /dashboard, /home etc.
   res.sendFile(path.join(distPath, "index.html"));
 });
-
 /* -------------------------
    ERROR HANDLER
 -------------------------- */
