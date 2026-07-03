@@ -28,13 +28,13 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 /* -------------------------
-   __dirname FIX (ESM)
+   __dirname FIX
 -------------------------- */
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 /* -------------------------
-   TRUST PROXY (IMPORTANT for Hostinger)
+   TRUST PROXY (Hostinger)
 -------------------------- */
 app.set("trust proxy", 1);
 
@@ -80,22 +80,18 @@ app.use("/api/company", companyRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 
 /* -------------------------
-   STATIC FRONTEND (FIXED)
+   FRONTEND (FIXED STATIC HANDLING)
 -------------------------- */
 const distPath = path.join(__dirname, "dist");
 
-/* IMPORTANT FIX:
-   Use absolute path + proper fallback handling
-*/
-app.use(
-  express.static(distPath, {
-    index: false,
-    maxAge: "1d",
-  }),
-);
+/* 1. Serve static files FIRST */
+app.use(express.static(distPath));
 
+/* 2. SPA fallback LAST (IMPORTANT FIX) */
 app.get("*", (req, res) => {
-  res.sendFile(path.resolve(distPath, "index.html"));
+  if (req.path.startsWith("/api")) return res.status(404).end();
+
+  res.sendFile(path.join(distPath, "index.html"));
 });
 
 /* -------------------------
