@@ -16,29 +16,40 @@ import salaryRoutes from "./routes/salaries.js";
 import companyRoutes from "./routes/company.js";
 import dashboardRoutes from "./routes/dashboard.js";
 
+/* -------------------------
+   ENV CHECK
+-------------------------- */
 validateProductionEnv();
 
+/* -------------------------
+   APP INIT
+-------------------------- */
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 /* -------------------------
-   FIX: __dirname for ESM
+   __dirname FIX (ESM)
 -------------------------- */
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 /* -------------------------
-   Middleware
+   TRUST PROXY (IMPORTANT for Hostinger)
+-------------------------- */
+app.set("trust proxy", 1);
+
+/* -------------------------
+   MIDDLEWARE
 -------------------------- */
 app.use(requestLogger);
 
 app.use(
   cors({
-    origin(origin, callback) {
+    origin: (origin, callback) => {
       if (!origin || isAllowedOrigin(origin)) {
         return callback(null, true);
       }
-      return callback(new Error("Not allowed by CORS"));
+      return callback(null, false);
     },
     credentials: true,
   }),
@@ -48,23 +59,18 @@ app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 
 /* -------------------------
-   Health Check
+   HEALTH CHECK
 -------------------------- */
 app.get("/health", (req, res) => {
-  res.status(200).json({
+  res.json({
     status: "ok",
     uptime: process.uptime(),
-    timestamp: new Date().toISOString(),
-    env: process.env.NODE_ENV || "development",
+    env: process.env.NODE_ENV,
   });
 });
 
-app.get("/api", (req, res) => {
-  res.json({ message: "HR & Payroll API running" });
-});
-
 /* -------------------------
-   API Routes
+   API ROUTES
 -------------------------- */
 app.use("/api/auth", authRoutes);
 app.use("/api/employees", employeeRoutes);
@@ -74,33 +80,41 @@ app.use("/api/company", companyRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 
 /* -------------------------
-   FRONTEND (REACT BUILD)
+   STATIC FRONTEND (FIXED)
 -------------------------- */
 const distPath = path.join(__dirname, "dist");
 
-app.use(express.static(distPath));
+/* IMPORTANT FIX:
+   Use absolute path + proper fallback handling
+*/
+app.use(
+  express.static(distPath, {
+    index: false,
+    maxAge: "1d",
+  }),
+);
 
 app.get("*", (req, res) => {
-  res.sendFile(path.join(distPath, "index.html"));
+  res.sendFile(path.resolve(distPath, "index.html"));
 });
 
 /* -------------------------
-   Global Error Handler
+   ERROR HANDLER
 -------------------------- */
 app.use(errorHandler);
 
 /* -------------------------
-   Start Server
+   START SERVER
 -------------------------- */
 const startServer = async () => {
   try {
     await initializeDatabase();
 
-    app.listen(PORT, () => {
+    app.listen(PORT, "0.0.0.0", () => {
       console.log(`Server running on port ${PORT}`);
     });
   } catch (err) {
-    console.error("Database initialization failed:", err);
+    console.error("Server startup failed:", err);
     process.exit(1);
   }
 };
