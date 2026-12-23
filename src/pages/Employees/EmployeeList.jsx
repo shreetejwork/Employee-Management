@@ -17,7 +17,7 @@ import {
   EMPLOYEE_STATUS,
 } from "../../constants/formOptions";
 import { ROUTES } from "../../constants/routes";
-import { formatCurrency, formatDate } from "../../utils/formatters";
+import { formatCurrency } from "../../utils/formatters";
 import Card from "../../components/ui/Card";
 import Table from "../../components/ui/Table";
 import SearchInput from "../../components/ui/SearchInput";

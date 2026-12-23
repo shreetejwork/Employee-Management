@@ -19,11 +19,12 @@ export const initializeDatabase = async () => {
     const sqlPath = path.join(__dirname, "..", "db_init.sql");
     const sqlContent = fs.readFileSync(sqlPath, "utf8");
 
-    // Safer split (basic but controlled)
+    // Strip SQL line comments before splitting so comments cannot hide statements.
     const queries = sqlContent
-      .split(";\n")
+      .replace(/^\s*--.*$/gm, "")
+      .split(";")
       .map((q) => q.trim())
-      .filter((q) => q.length > 0 && !q.startsWith("--"));
+      .filter(Boolean);
 
     for (const query of queries) {
       await connection.query(query);
@@ -31,22 +32,24 @@ export const initializeDatabase = async () => {
 
     console.log("✅ Database schema verified");
 
-    /* -------------------------
-       SEED USERS (SAFE CHECK)
-    -------------------------- */
-    const [users] = await connection.query(
-      "SELECT COUNT(*) as count FROM users",
+    const [admins] = await connection.query(
+      "SELECT id, password FROM users WHERE username = ?",
+      ["admin"],
     );
+    const hashedPassword = await bcrypt.hash("Admin", 10);
 
-    if (users[0].count === 0) {
-      const hashedPassword = await bcrypt.hash("admin123", 10);
-
+    if (admins.length === 0) {
       await connection.query(
         "INSERT INTO users (username, password, role, name) VALUES (?, ?, ?, ?)",
         ["admin", hashedPassword, "admin", "Administrator"],
       );
-
       console.log("✅ Default admin user created");
+    } else if (await bcrypt.compare("admin123", admins[0].password)) {
+      await connection.query("UPDATE users SET password = ? WHERE id = ?", [
+        hashedPassword,
+        admins[0].id,
+      ]);
+      console.log("✅ Default admin password updated");
     }
 
     /* -------------------------

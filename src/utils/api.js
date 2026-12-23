@@ -14,8 +14,10 @@ const getHeaders = (options = {}) => {
   return headers;
 };
 
+const baseUrl = API_BASE_URL.replace(/\/$/, "");
+
 const request = (endpoint, options = {}) =>
-  fetch(`${API_BASE_URL}${endpoint}`, {
+  fetch(`${baseUrl}${endpoint}`, {
     credentials: "include",
     ...options,
     headers: getHeaders(options),
@@ -67,9 +69,26 @@ export const api = {
       throw new Error("Unauthorized");
     }
 
-    const data = await response.json();
+    const responseText = await response.text();
+    let data = null;
+
+    if (responseText) {
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        if (response.ok) {
+          throw new Error("The server returned an invalid response. Please try again.");
+        }
+      }
+    }
+
     if (!response.ok) {
-      throw new Error(data.message || "Something went wrong");
+      if ([502, 503, 504].includes(response.status)) {
+        throw new Error(
+          "The backend is unavailable. Start the backend and check its database connection.",
+        );
+      }
+      throw new Error(data?.message || `Request failed (${response.status})`);
     }
     return data;
   },

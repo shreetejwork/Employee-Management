@@ -65,7 +65,7 @@ const SettingsPage = () => {
       await updateCompany(data);
 
       addToast("Company information updated successfully", "success");
-    } catch (err) {
+    } catch {
       addToast("Failed to update company information", "error");
     } finally {
       setSavingCompany(false);

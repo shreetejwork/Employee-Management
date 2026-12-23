@@ -26,6 +26,7 @@ validateProductionEnv();
 -------------------------- */
 const app = express();
 const PORT = process.env.PORT || 3000;
+let databaseReady = false;
 
 /* -------------------------
    __dirname FIX
@@ -62,8 +63,9 @@ app.use(express.urlencoded({ extended: true, limit: "50mb" }));
    HEALTH CHECK
 -------------------------- */
 app.get("/health", (req, res) => {
-  res.json({
-    status: "ok",
+  res.status(databaseReady ? 200 : 503).json({
+    status: databaseReady ? "ok" : "degraded",
+    database: databaseReady ? "connected" : "unavailable",
     uptime: process.uptime(),
     env: process.env.NODE_ENV,
   });
@@ -72,6 +74,15 @@ app.get("/health", (req, res) => {
 /* -------------------------
    API ROUTES
 -------------------------- */
+app.use("/api", (req, res, next) => {
+  if (databaseReady) return next();
+
+  return res.status(503).json({
+    success: false,
+    message: "The database is unavailable. Check the MySQL connection settings and try again.",
+  });
+});
+
 app.use("/api/auth", authRoutes);
 app.use("/api/employees", employeeRoutes);
 app.use("/api/leaves", leaveRoutes);
@@ -115,17 +126,25 @@ app.use(errorHandler);
 /* -------------------------
    START SERVER
 -------------------------- */
-const startServer = async () => {
+const initializeDatabaseWithRetry = async () => {
   try {
     await initializeDatabase();
-
-    app.listen(PORT, "0.0.0.0", () => {
-      console.log(`Server running on port ${PORT}`);
-    });
+    databaseReady = true;
+    console.log("Database is ready; API requests are enabled.");
   } catch (err) {
-    console.error("Server startup failed:", err);
-    process.exit(1);
+    databaseReady = false;
+    console.error(
+      `Database initialization failed (${err.code || "unknown error"}). API requests will return 503 until MySQL is available.`,
+    );
   }
 };
 
-startServer();
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`Server listening on port ${PORT}`);
+  void initializeDatabaseWithRetry();
+});
+
+const databaseRetry = setInterval(() => {
+  if (!databaseReady) void initializeDatabaseWithRetry();
+}, 30000);
+databaseRetry.unref();

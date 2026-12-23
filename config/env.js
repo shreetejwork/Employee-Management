@@ -6,9 +6,7 @@ export const isProduction = process.env.NODE_ENV === "production";
 
 const REQUIRED_IN_PRODUCTION = [
   "DB_HOST",
-  "DB_USER",
   "DB_PASSWORD",
-  "DB_NAME",
   "JWT_SECRET",
   "FRONTEND_URL",
 ];
@@ -22,6 +20,13 @@ export function validateProductionEnv() {
   const missing = REQUIRED_IN_PRODUCTION.filter(
     (key) => !process.env[key] || process.env[key].trim() === "",
   );
+
+  if (!process.env.DB_USER && !process.env.DB_USERNAME) {
+    missing.push("DB_USER (or DB_USERNAME)");
+  }
+  if (!process.env.DB_NAME && !process.env.DB_DATABASE) {
+    missing.push("DB_NAME (or DB_DATABASE)");
+  }
 
   if (missing.length > 0) {
     console.error("❌ Missing environment variables:");

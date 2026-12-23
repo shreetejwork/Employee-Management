@@ -2,9 +2,6 @@ import { useMemo, useEffect } from "react";
 import { useLeaveContext } from "../../context/LeaveContext";
 import {
   IoCalendarOutline,
-  IoCheckmarkCircleOutline,
-  IoCloseCircleOutline,
-  IoTimeOutline,
 } from "react-icons/io5";
 import StatCard from "../../components/ui/StatCard";
 import Card from "../../components/ui/Card";

@@ -1,5 +1,4 @@
--- CREATE DATABASE IF NOT EXISTS employee_management;
--- USE employee_management;
+-- Import this file after selecting the database created in Hostinger hPanel.
 
 -- 1. Users Table (Admin Login)
 CREATE TABLE IF NOT EXISTS users (

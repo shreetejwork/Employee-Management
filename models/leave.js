@@ -133,10 +133,17 @@ export const LeaveModel = {
       if (!leave) {
         throw new Error('Leave request not found');
       }
+      if (leave.status === 'Rejected') {
+        await connection.commit();
+        return true;
+      }
 
       if (leave.status === 'Approved') {
         await connection.commit();
         return true; // Already approved
+      }
+      if (leave.status === 'Rejected') {
+        throw new Error('Rejected leave requests cannot be approved');
       }
 
       // Check balance

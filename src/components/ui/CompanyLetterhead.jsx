@@ -2,7 +2,7 @@ import { useCompanyContext } from "../../context/CompanyContext";
 import CompanyLogo from "../ui/CompanyLogo";
 
 /** Official letterhead block — salary slips & printable documents */
-const CompanyLetterhead = ({ compact = false, showTagline = true }) => {
+const CompanyLetterhead = () => {
   const { companyInfo } = useCompanyContext();
 
   return (
