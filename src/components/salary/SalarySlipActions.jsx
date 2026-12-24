@@ -12,7 +12,7 @@ import { buildSalarySlipFilename } from '../../utils/pdfDownload';
 import { useSalarySlipPdf } from '../../hooks/useSalarySlipPdf';
 import Button from '../ui/Button';
 
-const SalarySlipActions = ({ employee, slip, onClose }) => {
+const SalarySlipActions = ({ employee, slip, onClose, onPdfGenerated, employeeView = false }) => {
   const { companyInfo } = useCompanyContext();
   const { addToast } = useToastContext();
   const {
@@ -28,6 +28,7 @@ const SalarySlipActions = ({ employee, slip, onClose }) => {
   } = useSalarySlipPdf();
 
   const [sharing, setSharing] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   useEffect(() => {
     resetPdf();
@@ -44,9 +45,22 @@ const SalarySlipActions = ({ employee, slip, onClose }) => {
   const onGeneratePdf = async () => {
     try {
       await handleGeneratePdf();
-      addToast('PDF generated successfully', 'success');
-    } catch {
-      addToast('Failed to generate PDF. Please try again.', 'error');
+      if (onPdfGenerated) {
+        setPublishing(true);
+        try {
+          await onPdfGenerated();
+        } finally {
+          setPublishing(false);
+        }
+      }
+      addToast(
+        onPdfGenerated
+          ? 'PDF generated and published to the employee profile.'
+          : 'PDF generated successfully',
+        'success',
+      );
+    } catch (error) {
+      addToast(error.message || 'Failed to generate PDF. Please try again.', 'error');
     }
   };
 
@@ -94,44 +108,57 @@ const SalarySlipActions = ({ employee, slip, onClose }) => {
 
   return (
     <div className="flex flex-wrap justify-end gap-3 mt-6 no-print">
-      <Button
-        icon={<IoDocumentTextOutline />}
-        loading={generatingPdf}
-        onClick={onGeneratePdf}
-      >
-        Generate PDF
-      </Button>
-      <Button
-        variant="outline"
-        icon={<IoDownloadOutline />}
-        loading={downloading}
-        disabled={!pdfReady}
-        onClick={onDownload}
-      >
-        Download
-      </Button>
-      <Button
-        variant="outline"
-        icon={<IoPrintOutline />}
-        loading={printing}
-        disabled={!pdfReady}
-        onClick={onPrint}
-      >
-        Print
-      </Button>
-      <Button
-        variant="outline"
-        icon={<IoShareSocialOutline />}
-        loading={sharing}
-        disabled={!pdfReady}
-        onClick={onShare}
-      >
-        Share
-      </Button>
-      {onClose && (
-        <Button variant="secondary" onClick={onClose}>
-          Close
+      {employeeView ? (
+        <Button
+          variant="outline"
+          icon={<IoDownloadOutline />}
+          loading={downloading || generatingPdf}
+          onClick={onDownload}
+        >
+          Download PDF
         </Button>
+      ) : (
+        <>
+          <Button
+            icon={<IoDocumentTextOutline />}
+            loading={generatingPdf || publishing}
+            onClick={onGeneratePdf}
+          >
+            {onPdfGenerated ? 'Publish Salary Slip' : 'Generate PDF'}
+          </Button>
+          <Button
+            variant="outline"
+            icon={<IoDownloadOutline />}
+            loading={downloading}
+            disabled={!pdfReady}
+            onClick={onDownload}
+          >
+            Download
+          </Button>
+          <Button
+            variant="outline"
+            icon={<IoPrintOutline />}
+            loading={printing}
+            disabled={!pdfReady}
+            onClick={onPrint}
+          >
+            Print
+          </Button>
+          <Button
+            variant="outline"
+            icon={<IoShareSocialOutline />}
+            loading={sharing}
+            disabled={!pdfReady}
+            onClick={onShare}
+          >
+            Share
+          </Button>
+          {onClose && (
+            <Button variant="secondary" onClick={onClose}>
+              Close
+            </Button>
+          )}
+        </>
       )}
     </div>
   );

@@ -31,12 +31,20 @@ export const useSalarySlipPdf = () => {
   }, []);
 
   const handleDownloadPdf = useCallback(async (filename) => {
-    if (!pdfDoc) {
-      throw new Error('Please generate the PDF first');
-    }
     setDownloading(true);
     try {
-      await downloadSalarySlipPdf(pdfDoc, filename);
+      let document = pdfDoc;
+      if (!document) {
+        setGeneratingPdf(true);
+        try {
+          document = await generateSalarySlipPdf('salary-slip-print');
+          setPdfDoc(document);
+          setPdfReady(true);
+        } finally {
+          setGeneratingPdf(false);
+        }
+      }
+      await downloadSalarySlipPdf(document, filename);
     } finally {
       setDownloading(false);
     }

@@ -1,22 +1,126 @@
 import pool from '../config/db.js';
+import { countWorkingDays, getMonthlyWorkCalendar } from '../utils/payroll.js';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
+const dateKey = (value) => {
+  if (value instanceof Date) {
+    return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+  }
+  return String(value).slice(0, 10);
+};
+
 export const SalaryModel = {
-  async getHistory() {
-    const query = `
+  async getHistory({ employeeDbId, publishedOnly = false } = {}) {
+    if (publishedOnly && !employeeDbId) return [];
+
+    let query = `
       SELECT ss.*, emp.fullName as employeeName, emp.department, emp.employeeId, emp.designation, emp.grade
       FROM salary_slips ss
       JOIN employees emp ON ss.employee_id = emp.id
-      ORDER BY ss.generatedAt DESC
     `;
-    const [rows] = await pool.query(query);
+    const params = [];
+    const conditions = [];
+    if (employeeDbId) {
+      conditions.push('ss.employee_id = ?');
+      params.push(employeeDbId);
+    }
+    if (publishedOnly) conditions.push('ss.isPublished = 1');
+    if (conditions.length) query += ` WHERE ${conditions.join(' AND ')}`;
+    query += ' ORDER BY ss.generatedAt DESC';
+    const [rows] = await pool.query(query, params);
     return rows.map((r) => ({
       ...this.parseFields(r),
       salaryMonthName: MONTHS[r.salaryMonth],
+    }));
+  },
+
+  async getByPeriod(employeeDbId, month, year, { publishedOnly = false } = {}) {
+    const [rows] = await pool.query(
+      `SELECT ss.*, emp.fullName as employeeName, emp.department, emp.employeeId, emp.designation, emp.grade
+       FROM salary_slips ss JOIN employees emp ON ss.employee_id = emp.id
+       WHERE ss.employee_id = ? AND ss.salaryMonth = ? AND ss.salaryYear = ?
+         AND (? = 0 OR ss.isPublished = 1)`,
+      [employeeDbId, month, year, publishedOnly ? 1 : 0],
+    );
+    if (!rows[0]) return null;
+    return {
+      ...this.parseFields(rows[0]),
+      salaryMonthName: MONTHS[rows[0].salaryMonth],
+    };
+  },
+
+  async publishByPeriod(employeeDbId, month, year) {
+    await pool.query(
+      `UPDATE salary_slips SET isPublished = 1
+       WHERE employee_id = ? AND salaryMonth = ? AND salaryYear = ?`,
+      [employeeDbId, month, year],
+    );
+    return this.getByPeriod(employeeDbId, month, year);
+  },
+
+  async updateMonthlyBonus(employeeDbId, month, year, bonus) {
+    await pool.query(
+      `UPDATE salary_slips
+       SET monthlyBonus = ?, finalPay = netSalary + ? + adjAmount, isPublished = 0
+       WHERE employee_id = ? AND salaryMonth = ? AND salaryYear = ?`,
+      [bonus, bonus, employeeDbId, month, year],
+    );
+    return this.getByPeriod(employeeDbId, month, year);
+  },
+
+  async getByMonth(month, year) {
+    const [rows] = await pool.query(
+      `SELECT ss.*, emp.fullName as employeeName, emp.department, emp.employeeId, emp.designation, emp.grade
+       FROM salary_slips ss JOIN employees emp ON ss.employee_id = emp.id
+       WHERE ss.salaryMonth = ? AND ss.salaryYear = ?`,
+      [month, year],
+    );
+    return rows.map((row) => ({
+      ...this.parseFields(row),
+      salaryMonthName: MONTHS[row.salaryMonth],
+    }));
+  },
+
+  async getSalaryTrend({
+    employeeDbId,
+    startYear,
+    startMonth,
+    endYear,
+    endMonth,
+    publishedOnly = false,
+  }) {
+    const conditions = [
+      'employee_id = ?',
+      '(salaryYear > ? OR (salaryYear = ? AND salaryMonth >= ?))',
+      '(salaryYear < ? OR (salaryYear = ? AND salaryMonth <= ?))',
+    ];
+    const params = [
+      employeeDbId,
+      startYear,
+      startYear,
+      startMonth,
+      endYear,
+      endYear,
+      endMonth,
+    ];
+    if (publishedOnly) conditions.push('isPublished = 1');
+
+    const [rows] = await pool.query(
+      `SELECT salaryMonth, salaryYear, finalPay
+       FROM salary_slips
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY salaryYear, salaryMonth`,
+      params,
+    );
+    return rows.map((row) => ({
+      salaryMonth: Number(row.salaryMonth),
+      salaryMonthName: MONTHS[Number(row.salaryMonth)],
+      salaryYear: Number(row.salaryYear),
+      finalPay: Number(row.finalPay),
     }));
   },
 
@@ -33,23 +137,12 @@ export const SalaryModel = {
     return `SLP${String(nextNum).padStart(4, '0')}`;
   },
 
-  async prefillData({ employeeId, month, year }) {
+  async prefillData({ employeeId, month, year, joiningDate }) {
     // month is 0-indexed (0 = Jan, 11 = Dec)
     const monthIndex = parseInt(month, 10);
     const yr = parseInt(year, 10);
 
-    // Get number of days in the month
-    const totalDays = new Date(yr, monthIndex + 1, 0).getDate();
-    
-    // Count Sundays
-    let sundays = 0;
-    for (let d = 1; d <= totalDays; d++) {
-      if (new Date(yr, monthIndex, d).getDay() === 0) {
-        sundays++;
-      }
-    }
-
-    const workingDays = totalDays - sundays;
+    const { totalDays, sundays, workingDays } = getMonthlyWorkCalendar(monthIndex, yr);
 
     // Fetch approved leaves overlapping with this month
     const query = `
@@ -60,8 +153,12 @@ export const SalaryModel = {
     `;
     const monthStartStr = `${yr}-${String(monthIndex + 1).padStart(2, '0')}-01`;
     const monthEndStr = `${yr}-${String(monthIndex + 1).padStart(2, '0')}-${String(totalDays).padStart(2, '0')}`;
+    const periodStart = joiningDate && dateKey(joiningDate) > monthStartStr
+      ? dateKey(joiningDate)
+      : monthStartStr;
+    const eligibleWorkingDays = countWorkingDays(periodStart, monthEndStr);
     
-    const [leaves] = await pool.query(query, [employeeId, monthEndStr, monthStartStr]);
+    const [leaves] = await pool.query(query, [employeeId, monthEndStr, periodStart]);
 
     let casualLeave = 0;
     let earnedLeave = 0;
@@ -69,20 +166,13 @@ export const SalaryModel = {
     let unpaidLeave = 0;
     let cOffTaken = 0;
 
-    const monthStart = new Date(yr, monthIndex, 1);
-    const monthEnd = new Date(yr, monthIndex + 1, 0);
-
     leaves.forEach(leave => {
-      const start = new Date(leave.startDate);
-      const end = new Date(leave.endDate);
-
-      // Find overlap dates
-      const overlapStart = new Date(Math.max(start.getTime(), monthStart.getTime()));
-      const overlapEnd = new Date(Math.min(end.getTime(), monthEnd.getTime()));
-
-      if (overlapStart.getTime() <= overlapEnd.getTime()) {
-        const overlapDays = Math.floor((overlapEnd.getTime() - overlapStart.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-
+      const leaveStart = dateKey(leave.startDate);
+      const leaveEnd = dateKey(leave.endDate);
+      const overlapStart = leaveStart > periodStart ? leaveStart : periodStart;
+      const overlapEnd = leaveEnd < monthEndStr ? leaveEnd : monthEndStr;
+      const overlapDays = countWorkingDays(overlapStart, overlapEnd);
+      if (overlapDays > 0) {
         if (leave.leaveType === 'Casual') {
           casualLeave += overlapDays;
         } else if (leave.leaveType === 'Paid') {
@@ -97,6 +187,7 @@ export const SalaryModel = {
         }
       }
     });
+    unpaidLeave = Math.min(unpaidLeave, eligibleWorkingDays);
 
     // Fetch employee leave balances to pre-fill available balances in form
     const [balances] = await pool.query(
@@ -115,12 +206,11 @@ export const SalaryModel = {
       if (b.leave_type === 'Paid') balanceEL = Number(b.remaining);
     });
 
-    // presentDays = workingDays - unpaidLeave.
-    // Unpaid leave directly deducts from presentDays.
-    const presentDays = Math.max(0, workingDays - unpaidLeave);
+    const presentDays = Math.max(0, eligibleWorkingDays - unpaidLeave);
 
     return {
       workingDays,
+      eligibleWorkingDays,
       sundays,
       totalDays,
       presentDays,
@@ -252,6 +342,8 @@ export const SalaryModel = {
       netSalary: Number(ss.netSalary),
       finalPay: Number(ss.finalPay),
       leaveDeduction: Number(ss.leaveDeduction),
+      isPublished: Number(ss.isPublished) === 1,
+      monthlyBonus: ss.monthlyBonus == null ? null : Number(ss.monthlyBonus),
       generatedAt: ss.generatedAt
     };
   }

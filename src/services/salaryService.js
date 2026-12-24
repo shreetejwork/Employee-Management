@@ -34,7 +34,7 @@ const buildSlipContext = (
     basicPay: employee.basicPay,
     da: employee.da,
     hra: employee.hra,
-    fixedAllowance: employee.fixedAllowance ?? employee.otherAllowances,
+    fixedAllowance: Number(employee.fixedAllowance || 0) + Number(employee.otherAllowances || 0),
     medicalAllowance: employee.medicalAllowance,
     fba: employee.fba,
     conveyance: employee.conveyance,
@@ -50,6 +50,18 @@ const buildSlipContext = (
     otherDeductions: slipData.otherDeductions,
     adjAmount: slipData.adjAmount,
   });
+  const monthlySalary =
+    (Number(employee.basicPay) || 0) +
+    (Number(employee.da) || 0) +
+    (Number(employee.hra) || 0) +
+    (Number(employee.fixedAllowance) || 0) +
+    (Number(employee.otherAllowances) || 0) +
+    (Number(employee.medicalAllowance) || 0) +
+    (Number(employee.conveyance) || 0) +
+    (Number(employee.fba) || 0);
+  const leaveDeduction = workingDays > 0
+    ? Math.round(monthlySalary * (Number(slipData.unpaidLeave) || 0) / workingDays)
+    : 0;
 
   return {
     monthIndex,
@@ -59,11 +71,68 @@ const buildSlipContext = (
     workingDays,
     miscEarnings,
     cumulativePresentDays,
+    leaveDeduction,
     calculations,
   };
 };
 
 export const salaryService = {
+  async getMonthlyPayroll(month, year) {
+    const res = await api.get(`/salaries/monthly?month=${month}&year=${year}`);
+    return res.data || [];
+  },
+
+  async generateMonthlySalarySlip(employeeId, month, year) {
+    const res = await api.post('/salaries/monthly/generate', {
+      employee_id: employeeId,
+      salaryMonth: Number(month),
+      salaryYear: Number(year),
+    });
+    return res.data;
+  },
+
+  async publishMonthlySalarySlip(employeeId, month, year) {
+    const res = await api.post('/salaries/monthly/publish', {
+      employee_id: employeeId,
+      salaryMonth: Number(month),
+      salaryYear: Number(year),
+    });
+    return res.data;
+  },
+
+  async updateMonthlySalaryBonus(employeeId, month, year, bonus) {
+    const res = await api.post('/salaries/monthly/bonus', {
+      employee_id: employeeId,
+      salaryMonth: Number(month),
+      salaryYear: Number(year),
+      bonus: Number(bonus),
+    });
+    return res.data;
+  },
+
+  async getEmployeeSlip(month, year) {
+    const res = await api.get(`/salaries/my-slip?month=${month}&year=${year}`);
+    if (!res.data) return null;
+    return {
+      ...res.data,
+      salaryMonthName: res.data.salaryMonthName || MONTHS[res.data.salaryMonth],
+    };
+  },
+
+  async getMySalaryTrend(startDate, endDate) {
+    const res = await api.get(
+      `/salaries/my-trend?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
+    );
+    return res.data || [];
+  },
+
+  async getEmployeeSalaryTrend(employeeId, startDate, endDate) {
+    const res = await api.get(
+      `/salaries/trend/${encodeURIComponent(employeeId)}?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
+    );
+    return res.data || [];
+  },
+
   async getSalaryHistory() {
     const res = await api.get("/salaries/history");
     return (res.data || []).map((slip) => ({
@@ -79,6 +148,17 @@ export const salaryService = {
     return res.data;
   },
 
+  async generateEmployeeSlip(month, year) {
+    const res = await api.post('/salaries/generate', {
+      salaryMonth: Number(month),
+      salaryYear: Number(year),
+    });
+    return {
+      ...res.data,
+      salaryMonthName: res.data.salaryMonthName || MONTHS[res.data.salaryMonth],
+    };
+  },
+
   async generateSalarySlip(slipData, employee, salarySlips = []) {
     const monthIndex = Number(slipData.salaryMonth ?? 0);
     const {
@@ -87,6 +167,7 @@ export const salaryService = {
       workingDays,
       miscEarnings,
       cumulativePresentDays,
+      leaveDeduction,
       calculations,
     } = buildSlipContext(slipData, employee, salarySlips);
 
@@ -119,6 +200,7 @@ export const salaryService = {
       sundays,
       totalDays,
       cumulativePresentDays,
+      leaveDeduction,
       miscEarnings,
       ...calculations,
     };
@@ -141,6 +223,7 @@ export const salaryService = {
       sundays,
       workingDays,
       cumulativePresentDays,
+      leaveDeduction,
       calculations,
     } = buildSlipContext(slipData, employee, salarySlips);
 
@@ -149,6 +232,7 @@ export const salaryService = {
       sundays,
       workingDays,
       cumulativePresentDays,
+      leaveDeduction,
       ...calculations,
     };
   },

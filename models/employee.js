@@ -1,4 +1,28 @@
 import pool from '../config/db.js';
+import bcrypt from 'bcryptjs';
+import {
+  formatEmployeeId,
+  getEmployeeIdPrefix,
+  getEmployeeIdSequence,
+  getJoiningYear,
+} from '../utils/employeeId.js';
+
+async function acquireEmployeeIdLock(connection, department, joiningDate) {
+  const lockName = `employee-sequence:${getEmployeeIdPrefix(department, joiningDate)}`;
+  const [rows] = await connection.query('SELECT GET_LOCK(?, 10) AS acquired', [lockName]);
+  if (rows[0]?.acquired !== 1) {
+    throw new Error('Could not reserve the next employee ID. Please try again.');
+  }
+  return lockName;
+}
+
+async function releaseEmployeeIdLock(connection, lockName) {
+  if (!lockName) return;
+  const [rows] = await connection.query('SELECT RELEASE_LOCK(?) AS released', [lockName]);
+  if (rows[0]?.released !== 1) {
+    throw new Error('Could not release the employee ID sequence lock');
+  }
+}
 
 export const EmployeeModel = {
   async getAll({ search, department, status, grade }) {
@@ -44,25 +68,57 @@ export const EmployeeModel = {
     return this.parseFields(rows[0]);
   },
 
-  async getNextEmployeeId() {
-    const [rows] = await pool.query('SELECT employeeId FROM employees');
-    let maxNum = 0;
-    rows.forEach((emp) => {
-      const match = emp.employeeId?.match(/EMP(\d+)/);
-      if (match) {
-        maxNum = Math.max(maxNum, parseInt(match[1], 10));
-      }
-    });
-    const nextNum = maxNum + 1;
-    return `EMP${String(nextNum).padStart(4, '0')}`;
+  async getNextEmployeeId(department, joiningDate, executor = pool, excludeId = null) {
+    const year = getJoiningYear(joiningDate);
+    const prefix = getEmployeeIdPrefix(department, joiningDate);
+    const params = [department, `${year}-01-01`, `${Number(year) + 1}-01-01`];
+    let query = `
+      SELECT employeeId FROM employees
+      WHERE department = ? AND joiningDate >= ? AND joiningDate < ?
+    `;
+    if (excludeId) {
+      query += ' AND id <> ?';
+      params.push(excludeId);
+    }
+
+    const [rows] = await executor.query(query, params);
+    let nextSequence = rows.reduce(
+      (max, employee) => Math.max(
+        max,
+        getEmployeeIdSequence(employee.employeeId, department, joiningDate),
+      ),
+      0,
+    ) + 1;
+    const [users] = await executor.query(
+      'SELECT username FROM users WHERE username LIKE ?',
+      [`${prefix}%`],
+    );
+    const existingUsernames = new Set(users.map(({ username }) => username.toLowerCase()));
+    let employeeId = formatEmployeeId(department, joiningDate, nextSequence);
+    while (existingUsernames.has(employeeId.toLowerCase())) {
+      nextSequence += 1;
+      employeeId = formatEmployeeId(department, joiningDate, nextSequence);
+    }
+    return employeeId;
   },
 
   async create(employeeData) {
     const connection = await pool.getConnection();
-    await connection.beginTransaction();
+    let lockName;
+    let connectionDestroyed = false;
 
     try {
-      const employeeId = employeeData.employeeId || await this.getNextEmployeeId();
+      await connection.beginTransaction();
+      lockName = await acquireEmployeeIdLock(
+        connection,
+        employeeData.department,
+        employeeData.joiningDate,
+      );
+      const employeeId = await this.getNextEmployeeId(
+        employeeData.department,
+        employeeData.joiningDate,
+        connection,
+      );
       
       const insertQuery = `
         INSERT INTO employees (
@@ -71,53 +127,61 @@ export const EmployeeModel = {
           department, designation, grade, joiningDate, employmentType, status,
           basicPay, da, hra, fixedAllowance, medicalAllowance, conveyance, fba, otherAllowances,
           panNumber, aadharNumber, bankName, accountNumber, ifscCode,
-          emergencyContactName, emergencyContactNumber, photo, remarks
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          emergencyContactName, emergencyContactNumber, photo, remarks, profileComplete
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
 
       const values = [
         employeeData.id,
         employeeId,
         employeeData.fullName,
-        employeeData.fatherName,
-        employeeData.motherName,
-        employeeData.gender,
-        employeeData.dateOfBirth,
+        employeeData.fatherName || '',
+        employeeData.motherName || '',
+        employeeData.gender || '',
+        employeeData.dateOfBirth || null,
         employeeData.bloodGroup,
         employeeData.mobile,
-        employeeData.email,
-        employeeData.currentAddress,
-        employeeData.permanentAddress,
-        employeeData.city,
-        employeeData.state,
-        employeeData.country,
-        employeeData.pinCode,
-        employeeData.department,
-        employeeData.designation,
-        employeeData.grade,
+        employeeData.email || '',
+        employeeData.currentAddress || '',
+        employeeData.permanentAddress || '',
+        employeeData.city || '',
+        employeeData.state || '',
+        employeeData.country || 'India',
+        employeeData.pinCode || '',
+        employeeData.department || '',
+        employeeData.designation || '',
+        employeeData.grade || '',
         employeeData.joiningDate,
         employeeData.employmentType,
         employeeData.status || 'Active',
         Number(employeeData.basicPay) || 0.00,
         Number(employeeData.da) || 0.00,
         Number(employeeData.hra) || 0.00,
-        Number(employeeData.fixedAllowance || employeeData.otherAllowances) || 0.00,
+        Number(employeeData.fixedAllowance) || 0.00,
         Number(employeeData.medicalAllowance) || 0.00,
         Number(employeeData.conveyance) || 0.00,
         Number(employeeData.fba) || 0.00,
         Number(employeeData.otherAllowances) || 0.00,
-        employeeData.panNumber,
-        employeeData.aadharNumber,
-        employeeData.bankName,
-        employeeData.accountNumber,
-        employeeData.ifscCode,
-        employeeData.emergencyContactName,
-        employeeData.emergencyContactNumber,
+        employeeData.panNumber || '',
+        employeeData.aadharNumber || '',
+        employeeData.bankName || '',
+        employeeData.accountNumber || '',
+        employeeData.ifscCode || '',
+        employeeData.emergencyContactName || '',
+        employeeData.emergencyContactNumber || '',
         employeeData.photo || null,
-        employeeData.remarks || null
+        employeeData.remarks || null,
+        employeeData.profileComplete === false ? 0 : 1
       ];
 
       await connection.query(insertQuery, values);
+
+      const passwordHash = await bcrypt.hash(employeeData.mobile, 10);
+      await connection.query(
+        `INSERT INTO users (username, password, role, name, employee_id, must_change_password)
+         VALUES (?, ?, 'employee', ?, ?, 1)`,
+        [employeeId, passwordHash, employeeData.fullName, employeeData.id],
+      );
 
       // Seed Default Leave Balances (Total 25 days across standard leave types)
       const leaveBalances = [
@@ -141,71 +205,172 @@ export const EmployeeModel = {
       await connection.rollback();
       throw error;
     } finally {
-      connection.release();
+      try {
+        await releaseEmployeeIdLock(connection, lockName);
+      } catch (error) {
+        connection.destroy();
+        connectionDestroyed = true;
+        console.error('Failed to release employee ID sequence lock:', error);
+      }
+      if (!connectionDestroyed) {
+        connection.release();
+      }
     }
   },
 
   async update(id, employeeData) {
-    const updateQuery = `
-      UPDATE employees SET
-        fullName = ?, fatherName = ?, motherName = ?, gender = ?, dateOfBirth = ?, bloodGroup = ?,
-        mobile = ?, email = ?, currentAddress = ?, permanentAddress = ?, city = ?, state = ?, country = ?, pinCode = ?,
-        department = ?, designation = ?, grade = ?, joiningDate = ?, employmentType = ?, status = ?,
-        basicPay = ?, da = ?, hra = ?, fixedAllowance = ?, medicalAllowance = ?, conveyance = ?, fba = ?, otherAllowances = ?,
-        panNumber = ?, aadharNumber = ?, bankName = ?, accountNumber = ?, ifscCode = ?,
-        emergencyContactName = ?, emergencyContactNumber = ?, photo = ?, remarks = ?,
-        updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `;
+    const connection = await pool.getConnection();
+    let lockName;
+    let connectionDestroyed = false;
 
-    const values = [
-      employeeData.fullName,
-      employeeData.fatherName,
-      employeeData.motherName,
-      employeeData.gender,
-      employeeData.dateOfBirth,
-      employeeData.bloodGroup,
-      employeeData.mobile,
-      employeeData.email,
-      employeeData.currentAddress,
-      employeeData.permanentAddress,
-      employeeData.city,
-      employeeData.state,
-      employeeData.country,
-      employeeData.pinCode,
-      employeeData.department,
-      employeeData.designation,
-      employeeData.grade,
-      employeeData.joiningDate,
-      employeeData.employmentType,
-      employeeData.status,
-      Number(employeeData.basicPay) || 0.00,
-      Number(employeeData.da) || 0.00,
-      Number(employeeData.hra) || 0.00,
-      Number(employeeData.fixedAllowance || employeeData.otherAllowances) || 0.00,
-      Number(employeeData.medicalAllowance) || 0.00,
-      Number(employeeData.conveyance) || 0.00,
-      Number(employeeData.fba) || 0.00,
-      Number(employeeData.otherAllowances) || 0.00,
-      employeeData.panNumber,
-      employeeData.aadharNumber,
-      employeeData.bankName,
-      employeeData.accountNumber,
-      employeeData.ifscCode,
-      employeeData.emergencyContactName,
-      employeeData.emergencyContactNumber,
-      employeeData.photo || null,
-      employeeData.remarks || null,
-      id
+    try {
+      await connection.beginTransaction();
+      const [currentRows] = await connection.query(
+        'SELECT employeeId, department, joiningDate FROM employees WHERE id = ? FOR UPDATE',
+        [id],
+      );
+      const currentEmployee = currentRows[0];
+      if (!currentEmployee) {
+        await connection.commit();
+        return false;
+      }
+
+      let employeeId = currentEmployee.employeeId;
+      const departmentChanged = currentEmployee.department !== employeeData.department;
+      const joiningYearChanged =
+        getJoiningYear(currentEmployee.joiningDate) !== getJoiningYear(employeeData.joiningDate);
+      if (departmentChanged || joiningYearChanged) {
+        lockName = await acquireEmployeeIdLock(
+          connection,
+          employeeData.department,
+          employeeData.joiningDate,
+        );
+        employeeId = await this.getNextEmployeeId(
+          employeeData.department,
+          employeeData.joiningDate,
+          connection,
+          id,
+        );
+        const [usernameConflicts] = await connection.query(
+          'SELECT id FROM users WHERE username = ? AND (employee_id IS NULL OR employee_id <> ?)',
+          [employeeId, id],
+        );
+        if (usernameConflicts.length) {
+          throw new Error('The generated employee ID is already used as a login username');
+        }
+        await connection.query(
+          'UPDATE users SET username = ? WHERE employee_id = ?',
+          [employeeId, id],
+        );
+      }
+
+      const updateQuery = `
+        UPDATE employees SET
+          employeeId = ?, fullName = ?, fatherName = ?, motherName = ?, gender = ?, dateOfBirth = ?, bloodGroup = ?,
+          mobile = ?, email = ?, currentAddress = ?, permanentAddress = ?, city = ?, state = ?, country = ?, pinCode = ?,
+          department = ?, designation = ?, grade = ?, joiningDate = ?, employmentType = ?, status = ?,
+          basicPay = ?, da = ?, hra = ?, fixedAllowance = ?, medicalAllowance = ?, conveyance = ?, fba = ?, otherAllowances = ?,
+          panNumber = ?, aadharNumber = ?, bankName = ?, accountNumber = ?, ifscCode = ?,
+          emergencyContactName = ?, emergencyContactNumber = ?, photo = ?, remarks = ?,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `;
+
+      const values = [
+        employeeId,
+        employeeData.fullName,
+        employeeData.fatherName,
+        employeeData.motherName,
+        employeeData.gender,
+        employeeData.dateOfBirth,
+        employeeData.bloodGroup,
+        employeeData.mobile,
+        employeeData.email,
+        employeeData.currentAddress,
+        employeeData.permanentAddress,
+        employeeData.city,
+        employeeData.state,
+        employeeData.country,
+        employeeData.pinCode,
+        employeeData.department,
+        employeeData.designation,
+        employeeData.grade,
+        employeeData.joiningDate,
+        employeeData.employmentType,
+        employeeData.status,
+        Number(employeeData.basicPay) || 0.00,
+        Number(employeeData.da) || 0.00,
+        Number(employeeData.hra) || 0.00,
+        Number(employeeData.fixedAllowance) || 0.00,
+        Number(employeeData.medicalAllowance) || 0.00,
+        Number(employeeData.conveyance) || 0.00,
+        Number(employeeData.fba) || 0.00,
+        Number(employeeData.otherAllowances) || 0.00,
+        employeeData.panNumber,
+        employeeData.aadharNumber,
+        employeeData.bankName,
+        employeeData.accountNumber,
+        employeeData.ifscCode,
+        employeeData.emergencyContactName,
+        employeeData.emergencyContactNumber,
+        employeeData.photo || null,
+        employeeData.remarks || null,
+        id
+      ];
+
+      const [result] = await connection.query(updateQuery, values);
+      await connection.commit();
+      return result.affectedRows > 0;
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      try {
+        await releaseEmployeeIdLock(connection, lockName);
+      } catch (error) {
+        connection.destroy();
+        connectionDestroyed = true;
+        console.error('Failed to release employee ID sequence lock:', error);
+      }
+      if (!connectionDestroyed) {
+        connection.release();
+      }
+    }
+  },
+
+  async updateSelfProfile(id, profileData) {
+    const allowedFields = [
+      'fatherName', 'motherName', 'gender', 'dateOfBirth', 'bloodGroup',
+      'mobile', 'email', 'currentAddress', 'permanentAddress', 'city', 'state',
+      'country', 'pinCode', 'panNumber', 'aadharNumber', 'bankName',
+      'accountNumber', 'ifscCode', 'emergencyContactName',
+      'emergencyContactNumber', 'photo', 'remarks',
     ];
-
-    const [result] = await pool.query(updateQuery, values);
+    const fields = allowedFields.filter((field) => Object.hasOwn(profileData, field));
+    const updates = fields.map((field) => `${field} = ?`);
+    const values = fields.map((field) => profileData[field]);
+    updates.push('profileComplete = 1', 'updated_at = CURRENT_TIMESTAMP');
+    const [result] = await pool.query(
+      `UPDATE employees SET ${updates.join(', ')} WHERE id = ?`,
+      [...values, id],
+    );
     return result.affectedRows > 0;
   },
 
   async delete(id) {
-    const [result] = await pool.query('DELETE FROM employees WHERE id = ?', [id]);
-    return result.affectedRows > 0;
+    const connection = await pool.getConnection();
+    await connection.beginTransaction();
+    try {
+      await connection.query('DELETE FROM users WHERE employee_id = ?', [id]);
+      const [result] = await connection.query('DELETE FROM employees WHERE id = ?', [id]);
+      await connection.commit();
+      return result.affectedRows > 0;
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally {
+      connection.release();
+    }
   },
 
   parseFields(emp) {

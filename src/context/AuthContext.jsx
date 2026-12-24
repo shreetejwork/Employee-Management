@@ -32,13 +32,33 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const changePassword = useCallback(async (oldPassword, newPassword) => {
-    return authService.changePassword(oldPassword, newPassword);
+    const result = await authService.changePassword(oldPassword, newPassword);
+    if (result.success) {
+      setUser((current) => {
+        if (!current) return current;
+        const updated = { ...current, mustChangePassword: false };
+        localStorage.setItem('user', JSON.stringify(updated));
+        return updated;
+      });
+    }
+    return result;
+  }, []);
+
+  const updateProfile = useCallback(async (profileData) => {
+    const employee = await authService.updateProfile(profileData);
+    setUser((current) => {
+      if (!current) return current;
+      const updated = { ...current, profileComplete: true };
+      localStorage.setItem('user', JSON.stringify(updated));
+      return updated;
+    });
+    return employee;
   }, []);
 
   const isAuthenticated = !!user;
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, changePassword, isAuthenticated }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, changePassword, updateProfile, isAuthenticated }}>
       {children}
     </AuthContext.Provider>
   );

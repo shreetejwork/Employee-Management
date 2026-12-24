@@ -23,8 +23,8 @@ export const EmployeeProvider = ({ children }) => {
     }
   }, []);
 
-  const getNextEmployeeId = useCallback(async () => {
-    return employeeService.getNextEmployeeId();
+  const getNextEmployeeId = useCallback(async (department, joiningDate) => {
+    return employeeService.getNextEmployeeId(department, joiningDate);
   }, []);
 
   const addEmployee = useCallback(async (employeeData) => {

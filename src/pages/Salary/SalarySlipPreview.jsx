@@ -4,7 +4,10 @@ import { amountToWords } from '../../utils/numberToWords';
 import CompanyLetterhead from '../../components/ui/CompanyLetterhead';
 
 const AttendanceRow = ({ leftLabel, leftValue, rightLabel, rightValue }) => (
-  <div className="grid grid-cols-2 gap-4 text-xs border-b border-border/40 py-1">
+  <div
+    className="grid grid-cols-2 gap-4 text-xs border-b py-1"
+    style={{ borderBottomColor: 'rgba(229, 231, 235, 0.4)' }}
+  >
     <p>
       <span className="text-text-secondary">{leftLabel} :</span>{' '}
       <span className="font-medium">{formatDays(leftValue)}</span>
@@ -17,9 +20,19 @@ const AttendanceRow = ({ leftLabel, leftValue, rightLabel, rightValue }) => (
 );
 
 const AmountRow = ({ label, amount }) => (
-  <tr className="border-b border-border/40">
-    <td className="py-1 text-text-secondary text-xs">{label}</td>
-    <td className="py-1 text-right font-medium text-xs">{formatCurrencyDecimal(amount)}</td>
+  <tr>
+    <td
+      className="py-1 border-b text-text-secondary text-xs"
+      style={{ borderBottomColor: 'rgba(229, 231, 235, 0.4)' }}
+    >
+      {label}
+    </td>
+    <td
+      className="py-1 border-b text-right font-medium text-xs"
+      style={{ borderBottomColor: 'rgba(229, 231, 235, 0.4)' }}
+    >
+      {formatCurrencyDecimal(amount)}
+    </td>
   </tr>
 );
 
@@ -42,7 +55,7 @@ const SalarySlipPreview = ({ slip, employee }) => {
     { label: 'Provident Fund', amount: slip.pf },
     { label: 'E.S.I.', amount: slip.esi },
     { label: 'Loan', amount: slip.loan },
-    { label: 'Profession Tax', amount: slip.professionalTax },
+    { label: 'Professional Tax', amount: slip.professionalTax },
     { label: 'Income Tax', amount: slip.incomeTax },
   ];
 
@@ -91,7 +104,10 @@ const SalarySlipPreview = ({ slip, employee }) => {
         </div>
       </div>
 
-      <div className="mb-5 p-3 border border-border rounded-lg bg-card/30">
+      <div
+        className="mb-5 p-3 border border-border rounded-lg"
+        style={{ backgroundColor: 'rgba(248, 249, 250, 0.3)' }}
+      >
         <AttendanceRow
           leftLabel="WORKING DAYS"
           leftValue={slip.workingDays}
@@ -132,6 +148,15 @@ const SalarySlipPreview = ({ slip, employee }) => {
           <span className="text-text-secondary">Cumulative Present Days :</span>{' '}
           {slip.cumulativePresentDays ?? 0}
         </p>
+        <p className="text-xs pt-2 text-text-secondary">
+          Unpaid leave: {formatDays(slip.unpaidLeave)} working days. Sundays and national holidays are excluded from working days.
+        </p>
+        {Number(slip.leaveDeduction) > 0 && (
+          <p className="text-xs pt-2 font-medium">
+            <span className="text-text-secondary">Unpaid leave salary reduction (included in earnings):</span>{' '}
+            {formatCurrencyDecimal(slip.leaveDeduction)}
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-6 mb-5">
@@ -180,17 +205,22 @@ const SalarySlipPreview = ({ slip, employee }) => {
           <span className="text-text-secondary">Net Salary</span>
           <span className="font-semibold">{formatCurrencyDecimal(slip.netSalary)}</span>
         </div>
-        <div className="flex justify-between text-sm">
-          <span className="text-text-secondary">Adj. Amount</span>
-          <span className="font-semibold">{formatCurrencyDecimal(slip.adjAmount)}</span>
-        </div>
+        {Number(slip.monthlyBonus) > 0 && (
+          <div className="flex justify-between text-sm">
+            <span className="text-text-secondary">Bonus</span>
+            <span className="font-semibold">{formatCurrencyDecimal(slip.monthlyBonus)}</span>
+          </div>
+        )}
         <div className="flex justify-between items-center border-t border-border pt-3">
           <span className="text-primary font-semibold">Final Pay</span>
           <span className="text-xl font-bold text-primary">
             {formatCurrencyDecimal(slip.finalPay ?? slip.netSalary)}
           </span>
         </div>
-        <p className="text-xs font-medium pt-2 border-t border-border/50">
+        <p
+          className="text-xs font-medium pt-2 border-t"
+          style={{ borderTopColor: 'rgba(229, 231, 235, 0.5)' }}
+        >
           <span className="text-text-secondary">RUPEES:</span>{' '}
           {amountToWords(slip.finalPay ?? slip.netSalary)}
         </p>

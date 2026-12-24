@@ -1,5 +1,5 @@
 import { api } from '../utils/api';
-import { calculateLeaveDays } from '../utils/formatters';
+import { calculateWorkingDays } from '../utils/salaryCalculations';
 
 export const leaveService = {
   async getLeaves() {
@@ -13,7 +13,7 @@ export const leaveService = {
   },
 
   async addLeave(leaveData, employee) {
-    const days = calculateLeaveDays(leaveData.startDate, leaveData.endDate);
+    const days = calculateWorkingDays(leaveData.startDate, leaveData.endDate);
     const payload = {
       employee_id: employee.id,
       leaveType: leaveData.leaveType,
@@ -27,12 +27,20 @@ export const leaveService = {
     return res.data;
   },
 
+  async requestLeave(leaveData) {
+    const res = await api.post('/leaves', {
+      ...leaveData,
+      days: calculateWorkingDays(leaveData.startDate, leaveData.endDate),
+    });
+    return res.data;
+  },
+
   async approveLeave(id) {
     await api.put(`/leaves/${id}/approve`);
   },
 
-  async rejectLeave(id) {
-    await api.put(`/leaves/${id}/reject`);
+  async rejectLeave(id, reason) {
+    await api.put(`/leaves/${id}/reject`, { reason });
   },
 
   filterLeaves(leaves, { search, status, leaveType }) {

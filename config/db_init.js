@@ -1,11 +1,140 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import pool from "./db.js";
+import {
+  formatEmployeeId,
+  getEmployeeIdPrefix,
+  getEmployeeIdSequence,
+} from "../utils/employeeId.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const migrateEmployeeIds = async (connection) => {
+  const [employees] = await connection.query(
+    `SELECT id, employeeId, department, joiningDate
+     FROM employees
+     ORDER BY department, joiningDate, created_at, id`,
+  );
+  if (!employees.length) return;
+
+  const [users] = await connection.query(
+    "SELECT id, username, role, employee_id FROM users",
+  );
+  const employeeIds = new Set(employees.map(({ id }) => id));
+  const accountsByEmployee = new Map();
+  const employeeAccounts = new Set();
+  const unlinkedAccountsByUsername = new Map();
+
+  for (const user of users) {
+    if (user.employee_id && employeeIds.has(user.employee_id)) {
+      accountsByEmployee.set(user.employee_id, user);
+      employeeAccounts.add(user.id);
+    } else if (!user.employee_id && user.role === "employee") {
+      unlinkedAccountsByUsername.set(user.username, user);
+    }
+  }
+
+  for (const employee of employees) {
+    if (accountsByEmployee.has(employee.id)) continue;
+    const account = unlinkedAccountsByUsername.get(employee.employeeId);
+    if (account) {
+      accountsByEmployee.set(employee.id, account);
+      employeeAccounts.add(account.id);
+    }
+  }
+
+  const reservedUsernames = new Set(
+    users
+      .filter(({ id }) => !employeeAccounts.has(id))
+      .map(({ username }) => username.toLowerCase()),
+  );
+  const employeeIdByEmployee = new Map();
+  const changedEmployees = [];
+  const usedEmployeeIds = new Set();
+  const maxSequenceByPrefix = new Map();
+
+  for (const employee of employees) {
+    const sequence = getEmployeeIdSequence(
+      employee.employeeId,
+      employee.department,
+      employee.joiningDate,
+    );
+    const idIsAvailable = !reservedUsernames.has(employee.employeeId.toLowerCase());
+    if (sequence && idIsAvailable) {
+      employeeIdByEmployee.set(employee.id, employee.employeeId);
+      usedEmployeeIds.add(employee.employeeId.toLowerCase());
+      const prefix = getEmployeeIdPrefix(employee.department, employee.joiningDate);
+      maxSequenceByPrefix.set(prefix, Math.max(maxSequenceByPrefix.get(prefix) || 0, sequence));
+    } else {
+      changedEmployees.push(employee);
+    }
+  }
+
+  for (const employee of changedEmployees) {
+    const prefix = getEmployeeIdPrefix(employee.department, employee.joiningDate);
+    let sequence = (maxSequenceByPrefix.get(prefix) || 0) + 1;
+    let employeeId = formatEmployeeId(employee.department, employee.joiningDate, sequence);
+    while (
+      usedEmployeeIds.has(employeeId.toLowerCase()) ||
+      reservedUsernames.has(employeeId.toLowerCase())
+    ) {
+      sequence += 1;
+      employeeId = formatEmployeeId(employee.department, employee.joiningDate, sequence);
+    }
+    employeeIdByEmployee.set(employee.id, employeeId);
+    usedEmployeeIds.add(employeeId.toLowerCase());
+    maxSequenceByPrefix.set(prefix, sequence);
+  }
+
+  const accountUpdates = employees.flatMap((employee) => {
+    const account = accountsByEmployee.get(employee.id);
+    const employeeId = employeeIdByEmployee.get(employee.id);
+    if (!account || (account.username === employeeId && account.employee_id === employee.id)) {
+      return [];
+    }
+    return [{ account, employee, employeeId }];
+  });
+
+  for (const { account, employeeId } of accountUpdates) {
+    if (account.username !== employeeId) {
+      await connection.query(
+        "UPDATE users SET username = ? WHERE id = ?",
+        [`__employee_migration_${randomUUID()}`, account.id],
+      );
+    }
+  }
+
+  for (const employee of changedEmployees) {
+    await connection.query(
+      "UPDATE employees SET employeeId = ? WHERE id = ?",
+      [`M${randomUUID().replaceAll("-", "").slice(0, 19)}`, employee.id],
+    );
+  }
+
+  for (const employee of changedEmployees) {
+    await connection.query(
+      "UPDATE employees SET employeeId = ? WHERE id = ?",
+      [employeeIdByEmployee.get(employee.id), employee.id],
+    );
+  }
+
+  for (const { account, employee, employeeId } of accountUpdates) {
+    await connection.query(
+      "UPDATE users SET username = ?, employee_id = ? WHERE id = ?",
+      [employeeId, employee.id, account.id],
+    );
+  }
+
+  if (changedEmployees.length || accountUpdates.length) {
+    console.log(
+      `✅ Synchronized ${changedEmployees.length} department-based employee ID(s) and ${accountUpdates.length} employee login(s)`,
+    );
+  }
+};
 
 export const initializeDatabase = async () => {
   const connection = await pool.getConnection();
@@ -30,7 +159,64 @@ export const initializeDatabase = async () => {
       await connection.query(query);
     }
 
+    const [userColumns] = await connection.query(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'",
+    );
+    const existingUserColumns = new Set(userColumns.map(({ COLUMN_NAME }) => COLUMN_NAME));
+    if (!existingUserColumns.has("employee_id")) {
+      await connection.query("ALTER TABLE users ADD COLUMN employee_id VARCHAR(36) NULL");
+      await connection.query("ALTER TABLE users ADD UNIQUE KEY uq_user_employee (employee_id)");
+    }
+    if (!existingUserColumns.has("must_change_password")) {
+      await connection.query(
+        "ALTER TABLE users ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0",
+      );
+    }
+
+    const [employeeColumns] = await connection.query(
+      "SELECT COLUMN_NAME, IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'employees'",
+    );
+    const existingEmployeeColumns = new Set(employeeColumns.map(({ COLUMN_NAME }) => COLUMN_NAME));
+    if (!existingEmployeeColumns.has("profileComplete")) {
+      await connection.query(
+        "ALTER TABLE employees ADD COLUMN profileComplete TINYINT(1) NOT NULL DEFAULT 1",
+      );
+    }
+    if (
+      employeeColumns.some(
+        ({ COLUMN_NAME, IS_NULLABLE }) =>
+          COLUMN_NAME === "dateOfBirth" && IS_NULLABLE === "NO",
+      )
+    ) {
+      await connection.query("ALTER TABLE employees MODIFY dateOfBirth DATE NULL");
+    }
+
+    const [leaveColumns] = await connection.query(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'leave_requests'",
+    );
+    if (!leaveColumns.some(({ COLUMN_NAME }) => COLUMN_NAME === "rejectionReason")) {
+      await connection.query(
+        "ALTER TABLE leave_requests ADD COLUMN rejectionReason TEXT NULL",
+      );
+    }
+
+    const [salaryColumns] = await connection.query(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'salary_slips'",
+    );
+    if (!salaryColumns.some(({ COLUMN_NAME }) => COLUMN_NAME === "isPublished")) {
+      await connection.query(
+        "ALTER TABLE salary_slips ADD COLUMN isPublished TINYINT(1) NOT NULL DEFAULT 0",
+      );
+    }
+    if (!salaryColumns.some(({ COLUMN_NAME }) => COLUMN_NAME === "monthlyBonus")) {
+      await connection.query(
+        "ALTER TABLE salary_slips ADD COLUMN monthlyBonus DECIMAL(12,2) NULL DEFAULT NULL",
+      );
+    }
+
     console.log("✅ Database schema verified");
+    await connection.beginTransaction();
+    await migrateEmployeeIds(connection);
 
     const [admins] = await connection.query(
       "SELECT id, password FROM users WHERE username = ?",
@@ -50,6 +236,27 @@ export const initializeDatabase = async () => {
         admins[0].id,
       ]);
       console.log("✅ Default admin password updated");
+    }
+
+    const [unlinkedEmployees] = await connection.query(
+      `SELECT e.id, e.employeeId, e.fullName, e.mobile
+       FROM employees e
+       LEFT JOIN users u ON u.employee_id = e.id
+       WHERE u.id IS NULL AND e.employeeId <> '' AND e.mobile <> ''`,
+    );
+    let migratedAccounts = 0;
+    for (const employee of unlinkedEmployees) {
+      const initialPasswordHash = await bcrypt.hash(employee.mobile, 10);
+      const [result] = await connection.query(
+        `INSERT IGNORE INTO users
+          (username, password, role, name, employee_id, must_change_password)
+         VALUES (?, ?, 'employee', ?, ?, 1)`,
+        [employee.employeeId, initialPasswordHash, employee.fullName, employee.id],
+      );
+      migratedAccounts += result.affectedRows;
+    }
+    if (migratedAccounts > 0) {
+      console.log(`✅ Created ${migratedAccounts} employee login account(s) for existing employees`);
     }
 
     /* -------------------------

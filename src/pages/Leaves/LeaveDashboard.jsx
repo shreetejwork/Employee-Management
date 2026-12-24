@@ -1,30 +1,20 @@
-import { useMemo, useEffect } from "react";
+import { useMemo } from "react";
 import { useLeaveContext } from "../../context/LeaveContext";
 import {
   IoCalendarOutline,
+  IoPeopleOutline,
 } from "react-icons/io5";
 import StatCard from "../../components/ui/StatCard";
 import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import RecentLeaves from "./RecentLeaves";
 import { DashboardSkeleton } from "../../components/ui/LoadingSkeleton";
+import { getLeaveDashboardMetrics } from "../../utils/leaveDashboardMetrics";
 
 const LeaveDashboard = () => {
   const { leaves, loading, error, getLeaves } = useLeaveContext();
 
-  useEffect(() => {
-    getLeaves().catch(() => {});
-  }, [getLeaves]);
-
-  const stats = useMemo(
-    () => ({
-      total: leaves.length,
-      pending: leaves.filter((l) => l.status === "Pending").length,
-      approved: leaves.filter((l) => l.status === "Approved").length,
-      rejected: leaves.filter((l) => l.status === "Rejected").length,
-    }),
-    [leaves],
-  );
+  const stats = useMemo(() => getLeaveDashboardMetrics(leaves), [leaves]);
 
   if (loading && leaves.length === 0) return <DashboardSkeleton />;
 
@@ -39,11 +29,17 @@ const LeaveDashboard = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <StatCard
-          title="Total Leaves"
-          value={stats.total}
+          title="Pending Leaves"
+          value={stats.pendingLeaves}
           icon={<IoCalendarOutline size={22} />}
+          color="warning"
+        />
+        <StatCard
+          title="Employees with Leave This Month"
+          value={stats.employeesWithLeaveThisMonth}
+          icon={<IoPeopleOutline size={22} />}
           color="primary"
         />
       </div>

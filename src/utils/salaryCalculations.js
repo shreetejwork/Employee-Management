@@ -13,8 +13,28 @@ export const getDaysInMonth = (month, year) => {
 
 export const getWorkingDays = (month, year) => {
   const totalDays = getDaysInMonth(month, year);
-  const sundays = countSundaysInMonth(month, year);
-  return totalDays - sundays;
+  let workingDays = 0;
+  const nationalHolidays = new Set(['01-26', '08-15', '10-02']);
+  for (let day = 1; day <= totalDays; day += 1) {
+    const date = new Date(year, month - 1, day);
+    const monthDay = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (date.getDay() !== 0 && !nationalHolidays.has(monthDay)) workingDays += 1;
+  }
+  return workingDays;
+};
+
+export const calculateWorkingDays = (startDate, endDate) => {
+  if (!startDate || !endDate) return 0;
+  const start = new Date(`${startDate}T00:00:00`);
+  const end = new Date(`${endDate}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) return 0;
+  let workingDays = 0;
+  const nationalHolidays = new Set(['01-26', '08-15', '10-02']);
+  for (const date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
+    const monthDay = `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    if (date.getDay() !== 0 && !nationalHolidays.has(monthDay)) workingDays += 1;
+  }
+  return workingDays;
 };
 
 export const getCumulativePresentDays = (salarySlips, employeeId, year, currentPresentDays, excludeSlipId = null) => {

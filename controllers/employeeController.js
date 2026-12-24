@@ -1,5 +1,7 @@
 import { EmployeeModel } from "../models/employee.js";
 import { normalizePhones } from "../utils/normalizePhones.js";
+import { getJoiningYear } from "../utils/employeeId.js";
+import { getMonthlySalaryBreakdownFromLpa } from "../utils/salaryPackage.js";
 
 const sanitizeEmployeeData = (employeeData) => ({
   ...employeeData,
@@ -8,6 +10,13 @@ const sanitizeEmployeeData = (employeeData) => ({
     ? normalizePhones(employeeData.emergencyContactNumber)
     : employeeData.emergencyContactNumber,
 });
+
+const employeeManagedProfileFields = [
+  'fatherName', 'motherName', 'gender', 'dateOfBirth', 'bloodGroup',
+  'mobile', 'email', 'currentAddress', 'permanentAddress', 'city', 'state',
+  'country', 'pinCode', 'panNumber', 'aadharNumber',
+  'emergencyContactName', 'emergencyContactNumber', 'photo', 'remarks',
+];
 
 export const employeeController = {
   async getAll(req, res) {
@@ -48,7 +57,22 @@ export const employeeController = {
 
   async getNextId(req, res) {
     try {
-      const nextId = await EmployeeModel.getNextEmployeeId();
+      const { department, joiningDate } = req.query;
+      if (!String(department || '').trim() || !String(joiningDate || '').trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Select a department and joining date to generate an employee ID',
+        });
+      }
+      try {
+        getJoiningYear(joiningDate);
+      } catch {
+        return res.status(400).json({
+          success: false,
+          message: 'Provide a valid joining date to generate an employee ID',
+        });
+      }
+      const nextId = await EmployeeModel.getNextEmployeeId(department, joiningDate);
       return res.status(200).json({ success: true, data: nextId });
     } catch (error) {
       console.error("Error generating employee ID:", error);
@@ -60,15 +84,49 @@ export const employeeController = {
 
   async create(req, res) {
     const employeeData = sanitizeEmployeeData(req.body);
+    if (employeeData.annualPackageLpa !== undefined) {
+      const salaryBreakdown = getMonthlySalaryBreakdownFromLpa(employeeData.annualPackageLpa);
+      if (!salaryBreakdown) {
+        return res.status(400).json({
+          success: false,
+          message: 'Provide a valid positive annual package in LPA',
+        });
+      }
+      Object.assign(employeeData, salaryBreakdown);
+      delete employeeData.annualPackageLpa;
+    }
 
+    const requiredFields = [
+      'fullName', 'mobile', 'department', 'designation', 'grade',
+      'joiningDate', 'employmentType', 'status',
+    ];
+    const missingFields = requiredFields.filter(
+      (field) => !String(employeeData[field] || '').trim(),
+    );
+    const salaryFields = [
+      'basicPay', 'da', 'hra', 'fixedAllowance', 'medicalAllowance',
+      'conveyance', 'fba', 'otherAllowances',
+    ];
+    const hasInvalidSalary = salaryFields.some(
+      (field) => employeeData[field] !== undefined &&
+        (!Number.isFinite(Number(employeeData[field])) || Number(employeeData[field]) < 0),
+    );
+    const joiningDate = new Date(`${employeeData.joiningDate}T00:00:00Z`);
+    const validJoiningDate =
+      Number.isFinite(joiningDate.getTime()) &&
+      joiningDate.toISOString().slice(0, 10) === employeeData.joiningDate;
     if (
-      !employeeData.fullName ||
-      !employeeData.email ||
-      !employeeData.mobile
+      missingFields.length ||
+      !/^[6-9]\d{9}$/.test(employeeData.mobile) ||
+      !Number.isFinite(Number(employeeData.basicPay)) ||
+      Number(employeeData.basicPay) <= 0 ||
+      !validJoiningDate ||
+      !['Active', 'Inactive'].includes(employeeData.status) ||
+      hasInvalidSalary
     ) {
       return res.status(400).json({
         success: false,
-        message: "Name, email, and mobile number are required",
+        message: "Provide valid employee details, a 10-digit mobile number, and a positive basic salary",
       });
     }
 
@@ -90,9 +148,21 @@ export const employeeController = {
 
   async update(req, res) {
     const { id } = req.params;
-    const employeeData = sanitizeEmployeeData(req.body);
 
     try {
+      const existingEmployee = await EmployeeModel.getById(id);
+      if (!existingEmployee) {
+        return res
+          .status(404)
+          .json({ success: false, message: "Employee not found" });
+      }
+      const employeeData = {
+        ...existingEmployee,
+        ...sanitizeEmployeeData(req.body),
+        ...Object.fromEntries(
+          employeeManagedProfileFields.map((field) => [field, existingEmployee[field]]),
+        ),
+      };
       const updated = await EmployeeModel.update(id, employeeData);
       if (!updated) {
         return res

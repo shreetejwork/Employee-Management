@@ -2,7 +2,6 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   IoPeopleOutline,
-  IoWalletOutline,
   IoCalendarOutline,
   IoPersonAddOutline,
   IoDocumentTextOutline,
@@ -117,12 +116,6 @@ const DashboardHome = () => {
           value={data.inactiveEmployees}
           icon={<IoCloseCircleOutline size={22} />}
           color="secondary"
-        />
-        <StatCard
-          title="Salary Slips Generated"
-          value={data.salarySlipsGenerated}
-          icon={<IoWalletOutline size={22} />}
-          color="success"
         />
         <StatCard
           title="Joined This Month"

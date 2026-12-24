@@ -1,4 +1,6 @@
-const TextArea = ({
+import { forwardRef } from 'react';
+
+const TextArea = forwardRef(({
   label,
   error,
   required,
@@ -6,7 +8,7 @@ const TextArea = ({
   className = '',
   containerClassName = '',
   ...props
-}) => (
+}, ref) => (
   <div className={`flex flex-col gap-1 ${containerClassName}`}>
     {label && (
       <label className="text-sm font-medium text-primary">
@@ -24,10 +26,13 @@ const TextArea = ({
         ${error ? 'border-danger' : 'border-border'}
         ${className}
       `}
+      ref={ref}
       {...props}
     />
     {error && <span className="text-xs text-danger">{error}</span>}
   </div>
-);
+));
+
+TextArea.displayName = 'TextArea';
 
 export default TextArea;

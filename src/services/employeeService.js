@@ -19,8 +19,9 @@ export const employeeService = {
     return res.data || null;
   },
 
-  async getNextEmployeeId() {
-    const res = await api.get("/employees/next-id");
+  async getNextEmployeeId(department, joiningDate) {
+    const params = new URLSearchParams({ department, joiningDate });
+    const res = await api.get(`/employees/next-id?${params.toString()}`);
     return res.data;
   },
 

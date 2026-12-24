@@ -1,7 +1,7 @@
 import pool from '../config/db.js';
 
 export const LeaveModel = {
-  async getAll({ search, status, leaveType }) {
+  async getAll({ search, status, leaveType, employeeDbId }) {
     let query = `
       SELECT lr.*, emp.fullName as employeeName, emp.employeeId, emp.department
       FROM leave_requests lr
@@ -10,6 +10,10 @@ export const LeaveModel = {
     `;
     const params = [];
 
+    if (employeeDbId) {
+      query += ' AND lr.employee_id = ?';
+      params.push(employeeDbId);
+    }
     if (search) {
       query += ` AND (emp.fullName LIKE ? OR emp.employeeId LIKE ?)`;
       const searchParam = `%${search}%`;
@@ -66,7 +70,7 @@ export const LeaveModel = {
     await connection.beginTransaction();
 
     try {
-      const { employee_id, leaveType, startDate, endDate, days, reason, status = 'Approved' } = leaveData;
+      const { employee_id, leaveType, startDate, endDate, days, reason, status = 'Pending' } = leaveData;
       
       // Fetch current balance
       const [balances] = await connection.query(
@@ -128,27 +132,21 @@ export const LeaveModel = {
 
     try {
       // Get leave request
-      const [requests] = await connection.query('SELECT * FROM leave_requests WHERE id = ?', [id]);
+      const [requests] = await connection.query(
+        'SELECT * FROM leave_requests WHERE id = ? FOR UPDATE',
+        [id]
+      );
       const leave = requests[0];
       if (!leave) {
         throw new Error('Leave request not found');
       }
-      if (leave.status === 'Rejected') {
-        await connection.commit();
-        return true;
-      }
-
-      if (leave.status === 'Approved') {
-        await connection.commit();
-        return true; // Already approved
-      }
-      if (leave.status === 'Rejected') {
-        throw new Error('Rejected leave requests cannot be approved');
+      if (leave.status !== 'Pending') {
+        throw new Error(`Only pending leave requests can be approved (current status: ${leave.status})`);
       }
 
       // Check balance
       const [balances] = await connection.query(
-        'SELECT * FROM leave_balances WHERE employee_id = ? AND leave_type = ?',
+        'SELECT * FROM leave_balances WHERE employee_id = ? AND leave_type = ? FOR UPDATE',
         [leave.employee_id, leave.leaveType]
       );
       const balance = balances[0];
@@ -181,37 +179,32 @@ export const LeaveModel = {
     }
   },
 
-  async reject(id) {
+  async reject(id, rejectionReason) {
+    const normalizedReason = typeof rejectionReason === 'string' ? rejectionReason.trim() : '';
+    if (!normalizedReason) {
+      throw new Error('A rejection reason is required');
+    }
+
     const connection = await pool.getConnection();
     await connection.beginTransaction();
 
     try {
-      // Get leave request
-      const [requests] = await connection.query('SELECT * FROM leave_requests WHERE id = ?', [id]);
+      const [requests] = await connection.query(
+        'SELECT * FROM leave_requests WHERE id = ? FOR UPDATE',
+        [id]
+      );
       const leave = requests[0];
       if (!leave) {
         throw new Error('Leave request not found');
       }
-
-      // Update status
-      await connection.query('UPDATE leave_requests SET status = "Rejected" WHERE id = ?', [id]);
-
-      // If it was previously approved, return the balance
-      if (leave.status === 'Approved') {
-        const [balances] = await connection.query(
-          'SELECT * FROM leave_balances WHERE employee_id = ? AND leave_type = ?',
-          [leave.employee_id, leave.leaveType]
-        );
-        const balance = balances[0];
-        if (balance) {
-          const newUsed = Math.max(0, Number(balance.used) - Number(leave.days));
-          const newRemaining = Number(balance.remaining) + Number(leave.days);
-          await connection.query(
-            'UPDATE leave_balances SET used = ?, remaining = ? WHERE employee_id = ? AND leave_type = ?',
-            [newUsed, newRemaining, leave.employee_id, leave.leaveType]
-          );
-        }
+      if (leave.status !== 'Pending') {
+        throw new Error(`Only pending leave requests can be rejected (current status: ${leave.status})`);
       }
+
+      await connection.query(
+        'UPDATE leave_requests SET status = "Rejected", rejectionReason = ? WHERE id = ?',
+        [normalizedReason, id]
+      );
 
       await connection.commit();
       return true;

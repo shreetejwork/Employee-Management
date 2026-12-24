@@ -3,9 +3,11 @@ import { useLeaveContext } from '../../context/LeaveContext';
 import { useDebounce } from '../../hooks/useDebounce';
 import { usePagination } from '../../hooks/usePagination';
 import { formatDate } from '../../utils/formatters';
+import { getCurrentMonthValue, leaveOverlapsMonth } from '../../utils/monthFilter';
 import Card from '../../components/ui/Card';
 import Table from '../../components/ui/Table';
 import SearchInput from '../../components/ui/SearchInput';
+import Input from '../../components/ui/Input';
 import Badge from '../../components/ui/Badge';
 import Pagination from '../../components/ui/Pagination';
 import EmptyState from '../../components/ui/EmptyState';
@@ -16,6 +18,7 @@ const statusVariant = { Pending: 'warning', Approved: 'success', Rejected: 'dang
 const LeaveHistory = () => {
   const { leaves, loading, error, filterLeaves, getLeaves } = useLeaveContext();
   const [search, setSearch] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState(() => getCurrentMonthValue());
   const debouncedSearch = useDebounce(search);
 
   useEffect(() => {
@@ -23,8 +26,9 @@ const LeaveHistory = () => {
   }, [getLeaves]);
 
   const filtered = useMemo(
-    () => filterLeaves({ search: debouncedSearch }),
-    [filterLeaves, debouncedSearch]
+    () => filterLeaves({ search: debouncedSearch })
+      .filter((leave) => leaveOverlapsMonth(leave, selectedMonth)),
+    [filterLeaves, debouncedSearch, selectedMonth]
   );
 
   const sorted = useMemo(
@@ -64,7 +68,19 @@ const LeaveHistory = () => {
         </div>
       )}
 
-      <SearchInput value={search} onChange={setSearch} placeholder="Search leave history..." className="max-w-md" />
+      <div className="flex flex-col sm:flex-row gap-3">
+        <Input
+          aria-label="Filter leave history by month"
+          type="month"
+          value={selectedMonth}
+          onChange={(event) => {
+            setSelectedMonth(event.target.value);
+            goToPage(1);
+          }}
+          className="sm:max-w-48"
+        />
+        <SearchInput value={search} onChange={setSearch} placeholder="Search leave history..." className="max-w-md" />
+      </div>
 
       <Card noPadding>
         {loading && leaves.length === 0 ? (

@@ -5,9 +5,11 @@ import { useToastContext } from '../../context/ToastContext';
 import { useDebounce } from '../../hooks/useDebounce';
 import { usePagination } from '../../hooks/usePagination';
 import { formatCurrency, formatDate } from '../../utils/formatters';
+import { getCurrentMonthValue, salarySlipMatchesMonth } from '../../utils/monthFilter';
 import Card from '../../components/ui/Card';
 import Table from '../../components/ui/Table';
 import SearchInput from '../../components/ui/SearchInput';
+import Input from '../../components/ui/Input';
 import Pagination from '../../components/ui/Pagination';
 import EmptyState from '../../components/ui/EmptyState';
 import Modal from '../../components/ui/Modal';
@@ -21,6 +23,7 @@ const SalaryHistory = () => {
   const { employees, fetchEmployees } = useEmployeeContext();
   const { addToast } = useToastContext();
   const [search, setSearch] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState(() => getCurrentMonthValue());
   const [viewSlip, setViewSlip] = useState(null);
   const debouncedSearch = useDebounce(search);
 
@@ -34,15 +37,18 @@ const SalaryHistory = () => {
   }, [fetchSalarySlips, fetchEmployees, addToast]);
 
   const filtered = useMemo(() => {
-    if (!debouncedSearch) return salarySlips;
+    const monthSlips = salarySlips.filter((slip) =>
+      salarySlipMatchesMonth(slip, selectedMonth)
+    );
+    if (!debouncedSearch) return monthSlips;
     const q = debouncedSearch.toLowerCase();
-    return salarySlips.filter(
+    return monthSlips.filter(
       (s) =>
         s.employeeName?.toLowerCase().includes(q) ||
         s.employeeId?.toLowerCase().includes(q) ||
         s.slipId?.toLowerCase().includes(q)
     );
-  }, [salarySlips, debouncedSearch]);
+  }, [salarySlips, debouncedSearch, selectedMonth]);
 
   const sorted = useMemo(
     () => [...filtered].sort((a, b) => new Date(b.generatedAt) - new Date(a.generatedAt)),
@@ -105,16 +111,31 @@ const SalaryHistory = () => {
         </div>
       )}
 
-      <SearchInput
-        value={search}
-        onChange={setSearch}
-        placeholder="Search by employee, slip ID..."
-        className="max-w-md"
-      />
+      <div className="flex flex-col sm:flex-row gap-3">
+        <Input
+          aria-label="Filter salary slips by month"
+          type="month"
+          value={selectedMonth}
+          onChange={(event) => {
+            setSelectedMonth(event.target.value);
+            goToPage(1);
+          }}
+          className="sm:max-w-48"
+        />
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search by employee, slip ID..."
+          className="max-w-md"
+        />
+      </div>
 
       <Card noPadding>
-        {salarySlips.length === 0 ? (
-          <EmptyState title="No Salary Slips" description="Generated salary slips will appear here." />
+        {filtered.length === 0 ? (
+          <EmptyState
+            title={salarySlips.length === 0 ? 'No Salary Slips' : 'No Salary Slips for This Month'}
+            description="Choose another month or adjust your search."
+          />
         ) : (
           <>
             <Table columns={columns} data={paginatedItems} />

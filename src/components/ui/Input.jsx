@@ -1,11 +1,13 @@
-const Input = ({
+import { forwardRef } from 'react';
+
+const Input = forwardRef(({
   label,
   error,
   required,
   className = '',
   containerClassName = '',
   ...props
-}) => (
+}, ref) => (
   <div className={`flex flex-col gap-1 ${containerClassName}`}>
     {label && (
       <label className="text-sm font-medium text-primary">
@@ -23,10 +25,13 @@ const Input = ({
         ${error ? 'border-danger' : 'border-border'}
         ${className}
       `}
+      ref={ref}
       {...props}
     />
     {error && <span className="text-xs text-danger">{error}</span>}
   </div>
-);
+));
+
+Input.displayName = 'Input';
 
 export default Input;

@@ -11,6 +11,7 @@ import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
 import Avatar from '../../components/ui/Avatar';
 import { DashboardSkeleton } from '../../components/ui/LoadingSkeleton';
+import SalaryTrendChart from '../../components/salary/SalaryTrendChart';
 
 const statusVariant = { Pending: 'warning', Approved: 'success', Rejected: 'danger' };
 
@@ -29,6 +30,7 @@ const EmployeeProfile = () => {
   const [employee, setEmployee] = useState(null);
   const [balances, setBalances] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [activeSection, setActiveSection] = useState('profile');
 
   useEffect(() => {
     const fetch = async () => {
@@ -102,6 +104,31 @@ const EmployeeProfile = () => {
         </Button>
       </div>
 
+      <div className="flex gap-1 border-b border-border" role="tablist" aria-label="Employee profile sections">
+        {[
+          { key: 'profile', label: 'Profile Details' },
+          { key: 'salary', label: 'Salary Trend' },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={activeSection === tab.key}
+            onClick={() => setActiveSection(tab.key)}
+            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${
+              activeSection === tab.key
+                ? 'border-primary text-primary'
+                : 'border-transparent text-text-secondary hover:text-text'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeSection === 'salary' ? (
+        <SalaryTrendChart employeeId={employee.id} joiningDate={employee.joiningDate} />
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card title="Personal Information">
           <div className="grid grid-cols-2 gap-x-4">
@@ -232,6 +259,7 @@ const EmployeeProfile = () => {
           </Card>
         )}
       </div>
+      )}
     </div>
   );
 };

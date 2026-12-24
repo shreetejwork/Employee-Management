@@ -173,6 +173,15 @@ const EmployeeList = () => {
       ),
     },
     {
+      key: "profileComplete",
+      label: "Profile",
+      render: (row) => (
+        <Badge variant={row.profileComplete ? "success" : "warning"}>
+          {row.profileComplete ? "Complete" : "Pending"}
+        </Badge>
+      ),
+    },
+    {
       key: "actions",
       label: "Actions",
       className: "whitespace-nowrap",

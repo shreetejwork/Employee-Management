@@ -68,7 +68,7 @@ const LoginPage = () => {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
             <div>
               <label className="text-sm font-medium text-primary block mb-1">
-                Username
+                User ID / Username
               </label>
               <div className="relative">
                 <IoPersonOutline
@@ -80,7 +80,7 @@ const LoginPage = () => {
                     required: "Username is required",
                   })}
                   className="w-full pl-10 pr-4 py-2.5 text-sm border border-border rounded-lg outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-                  placeholder="Enter username"
+                  placeholder="Enter Employee ID or username"
                 />
               </div>
               {errors.username && (

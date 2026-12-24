@@ -1,4 +1,6 @@
-const Select = ({
+import { forwardRef } from 'react';
+
+const Select = forwardRef(({
   label,
   error,
   required,
@@ -7,7 +9,7 @@ const Select = ({
   className = '',
   containerClassName = '',
   ...props
-}) => (
+}, ref) => (
   <div className={`flex flex-col gap-1 ${containerClassName}`}>
     {label && (
       <label className="text-sm font-medium text-primary">
@@ -24,6 +26,7 @@ const Select = ({
         ${error ? 'border-danger' : 'border-border'}
         ${className}
       `}
+      ref={ref}
       {...props}
     >
       <option value="">{placeholder}</option>
@@ -37,6 +40,8 @@ const Select = ({
     </select>
     {error && <span className="text-xs text-danger">{error}</span>}
   </div>
-);
+));
+
+Select.displayName = 'Select';
 
 export default Select;

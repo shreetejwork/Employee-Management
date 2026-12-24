@@ -12,7 +12,10 @@ export const UserModel = {
   },
 
   async updatePassword(id, hashedPassword) {
-    const [result] = await pool.query('UPDATE users SET password = ? WHERE id = ?', [hashedPassword, id]);
+    const [result] = await pool.query(
+      'UPDATE users SET password = ?, must_change_password = 0 WHERE id = ?',
+      [hashedPassword, id],
+    );
     return result.affectedRows > 0;
   }
 };

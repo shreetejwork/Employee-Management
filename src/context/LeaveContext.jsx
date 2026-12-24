@@ -54,11 +54,11 @@ export const LeaveProvider = ({ children }) => {
     }
   }, []);
 
-  const rejectLeave = useCallback(async (id) => {
+  const rejectLeave = useCallback(async (id, reason) => {
     setLoading(true);
     setError(null);
     try {
-      await leaveService.rejectLeave(id);
+      await leaveService.rejectLeave(id, reason);
       const data = await leaveService.getLeaves();
       setLeaves(data);
     } catch (err) {

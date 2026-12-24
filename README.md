@@ -31,6 +31,36 @@ default credentials in production. If the existing default `admin123` account
 is present, startup updates its password to `Admin`; a custom admin password
 is left unchanged.
 
+## Employee self-service
+
+Admins create employee accounts from **Employees > Add Employee** with basic
+employment and salary details. The employee ID is the login user ID and the
+employee's mobile number is the temporary password. On first sign-in, the
+employee completes the remaining personal, address, identity, bank, and
+emergency-contact details, then sets a password with at least six characters,
+one uppercase letter, one number, and one special character. Admin-provided
+employment and salary fields are enforced as read-only for employees; employees
+can update their mobile number and email address.
+
+Employee IDs use `EMP-{DEPARTMENT}-{JOINING_YEAR}{SEQUENCE}` (for example,
+`EMP-HR-202601`), with a sequence per department and joining year. On startup,
+existing employee IDs and their login usernames are migrated to this format;
+passwords remain unchanged.
+
+Existing employee records without accounts receive employee logins during
+database initialization using the same temporary credentials and must change
+the password. Employees can submit leave requests for administrator approval
+and view/download salary slips after an administrator generates and publishes
+them from **Monthly Salary**. Admins can add a per-employee monthly bonus to a
+generated slip; it is added to net salary when calculating final pay. Payroll
+uses saved employee salary and approved leave records; unpaid leave is deducted
+automatically, with professional tax of INR 200 per month and INR 300 in
+February. Working-day and leave-day calculations
+exclude Sundays and India's three fixed national holidays (26 January,
+15 August, and 2 October); Saturdays count as working days. Employee profiles
+include a date-filtered salary histogram; employees see published slips, while
+administrators can review generated slips.
+
 ## Hostinger Node.js deployment
 
 Use Node.js **20.19 or newer** (22.12 or newer is also supported by Vite).

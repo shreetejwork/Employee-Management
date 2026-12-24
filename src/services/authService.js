@@ -30,6 +30,16 @@ export const authService = {
     }
   },
 
+  async getProfile() {
+    const res = await api.get('/auth/profile');
+    return res.data;
+  },
+
+  async updateProfile(profileData) {
+    const res = await api.put('/auth/profile', profileData);
+    return res.data;
+  },
+
   getCurrentUser() {
     const userStr = localStorage.getItem('user');
     if (!userStr) return null;

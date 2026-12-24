@@ -4,7 +4,7 @@ import { useEmployeeContext } from '../../context/EmployeeContext';
 import { useLeaveContext } from '../../context/LeaveContext';
 import { useToastContext } from '../../context/ToastContext';
 import { LEAVE_TYPES } from '../../constants/formOptions';
-import { calculateLeaveDays } from '../../utils/formatters';
+import { calculateWorkingDays } from '../../utils/salaryCalculations';
 import { leaveService } from '../../services/leaveService';
 import Card from '../../components/ui/Card';
 import Select from '../../components/ui/Select';
@@ -35,7 +35,7 @@ const AddLeave = () => {
   const watchedEmployeeId = watch('employeeId');
   const startDate = watch('startDate');
   const endDate = watch('endDate');
-  const days = startDate && endDate ? calculateLeaveDays(startDate, endDate) : 0;
+  const days = startDate && endDate ? calculateWorkingDays(startDate, endDate) : 0;
 
   // Fetch leave balances when employee selection changes
   useEffect(() => {
