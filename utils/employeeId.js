@@ -7,6 +7,15 @@ const departmentCodes = new Map([
   ['operations', 'OPS'],
   ['customer support', 'CS'],
   ['administration', 'ADM'],
+  ['mechanical design', 'MD'],
+  ['mechanical engineering', 'ME'],
+  ['electrical', 'ELEC'],
+  ['electronics', 'ELX'],
+  ['software', 'SW'],
+  ['hr', 'HR'],
+  ['accounts', 'ACC'],
+  ['sales & marketing', 'SM'],
+  ['other', 'OTH'],
 ]);
 
 export function getDepartmentCode(department) {

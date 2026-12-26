@@ -125,10 +125,15 @@ export const EmployeeModel = {
           id, employeeId, fullName, fatherName, motherName, gender, dateOfBirth, bloodGroup,
           mobile, email, currentAddress, permanentAddress, city, state, country, pinCode,
           department, designation, grade, joiningDate, employmentType, status,
+          annualCtc, medicalInsurance, employerPfDeduction, otherPerks, employeePfPercentage,
           basicPay, da, hra, fixedAllowance, medicalAllowance, conveyance, fba, otherAllowances,
           panNumber, aadharNumber, bankName, accountNumber, ifscCode,
           emergencyContactName, emergencyContactNumber, photo, remarks, profileComplete
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        )
       `;
 
       const values = [
@@ -154,6 +159,13 @@ export const EmployeeModel = {
         employeeData.joiningDate,
         employeeData.employmentType,
         employeeData.status || 'Active',
+        employeeData.annualCtc == null ? null : Number(employeeData.annualCtc),
+        Number(employeeData.medicalInsurance) || 0.00,
+        Number(employeeData.employerPfDeduction) || 0.00,
+        Number(employeeData.otherPerks) || 0.00,
+        employeeData.employeePfPercentage == null
+          ? null
+          : Number(employeeData.employeePfPercentage),
         Number(employeeData.basicPay) || 0.00,
         Number(employeeData.da) || 0.00,
         Number(employeeData.hra) || 0.00,
@@ -269,6 +281,7 @@ export const EmployeeModel = {
           employeeId = ?, fullName = ?, fatherName = ?, motherName = ?, gender = ?, dateOfBirth = ?, bloodGroup = ?,
           mobile = ?, email = ?, currentAddress = ?, permanentAddress = ?, city = ?, state = ?, country = ?, pinCode = ?,
           department = ?, designation = ?, grade = ?, joiningDate = ?, employmentType = ?, status = ?,
+          annualCtc = ?, medicalInsurance = ?, employerPfDeduction = ?, otherPerks = ?, employeePfPercentage = ?,
           basicPay = ?, da = ?, hra = ?, fixedAllowance = ?, medicalAllowance = ?, conveyance = ?, fba = ?, otherAllowances = ?,
           panNumber = ?, aadharNumber = ?, bankName = ?, accountNumber = ?, ifscCode = ?,
           emergencyContactName = ?, emergencyContactNumber = ?, photo = ?, remarks = ?,
@@ -298,6 +311,13 @@ export const EmployeeModel = {
         employeeData.joiningDate,
         employeeData.employmentType,
         employeeData.status,
+        employeeData.annualCtc == null ? null : Number(employeeData.annualCtc),
+        Number(employeeData.medicalInsurance) || 0.00,
+        Number(employeeData.employerPfDeduction) || 0.00,
+        Number(employeeData.otherPerks) || 0.00,
+        employeeData.employeePfPercentage == null
+          ? null
+          : Number(employeeData.employeePfPercentage),
         Number(employeeData.basicPay) || 0.00,
         Number(employeeData.da) || 0.00,
         Number(employeeData.hra) || 0.00,
@@ -378,6 +398,13 @@ export const EmployeeModel = {
       ...emp,
       createdAt: emp.created_at,
       updatedAt: emp.updated_at,
+      annualCtc: emp.annualCtc == null ? null : Number(emp.annualCtc),
+      medicalInsurance: Number(emp.medicalInsurance),
+      employerPfDeduction: Number(emp.employerPfDeduction),
+      otherPerks: Number(emp.otherPerks),
+      employeePfPercentage: emp.employeePfPercentage == null
+        ? null
+        : Number(emp.employeePfPercentage),
       basicPay: Number(emp.basicPay),
       da: Number(emp.da),
       hra: Number(emp.hra),

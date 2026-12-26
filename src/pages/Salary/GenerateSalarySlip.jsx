@@ -14,6 +14,7 @@ import Modal from "../../components/ui/Modal";
 import SalarySlipPreview from "./SalarySlipPreview";
 import SalarySlipActions from "../../components/salary/SalarySlipActions";
 import { IoEyeOutline, IoDocumentTextOutline } from "react-icons/io5";
+import { getMonthlyEmployeePfDeduction } from "../../../utils/salaryPackage";
 
 const GenerateSalarySlip = () => {
   const { employees, fetchEmployees } = useEmployeeContext();
@@ -96,6 +97,16 @@ const GenerateSalarySlip = () => {
       setSelectedEmployee(null);
     }
   }, [watchedEmployeeId, activeEmployees]);
+
+  useEffect(() => {
+    const employeePf = selectedEmployee
+      ? getMonthlyEmployeePfDeduction(
+          selectedEmployee.basicPay,
+          selectedEmployee.employeePfPercentage,
+        )
+      : null;
+    setValue("pf", employeePf ?? 0);
+  }, [selectedEmployee, setValue]);
 
   useEffect(() => {
     if (!selectedEmployee || watchedMonth === undefined || !watchedYear) return;

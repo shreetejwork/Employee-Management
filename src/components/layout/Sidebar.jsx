@@ -24,12 +24,22 @@ const menuItems = [
   { path: ROUTES.DASHBOARD, label: "Dashboard", icon: IoGridOutline },
   { path: ROUTES.EMPLOYEES, label: "Employees", icon: IoPeopleOutline, adminOnly: true },
   { path: ROUTES.SALARY, label: "Salary Slips", icon: IoWalletOutline },
-  { path: ROUTES.EMPLOYEE_SALARY_TREND, label: "Salary Trend", icon: IoBarChartOutline, employeeOnly: true },
+  { path: ROUTES.EMPLOYEE_SALARY_TREND, label: "Salary Report", icon: IoBarChartOutline, employeeOnly: true },
   { path: ROUTES.MONTHLY_SALARY, label: "Monthly Salary", icon: IoCashOutline, adminOnly: true },
   { path: ROUTES.LEAVES, label: "Leaves", icon: IoCalendarOutline },
   { path: ROUTES.REPORTS, label: "Reports", icon: IoBarChartOutline, adminOnly: true },
   { path: ROUTES.SETTINGS, label: "Settings", icon: IoSettingsOutline, adminOnly: true },
   { path: "/profile", label: "My Profile", icon: IoPersonCircleOutline, employeeOnly: true },
+];
+
+const adminMenuOrder = [
+  ROUTES.DASHBOARD,
+  ROUTES.EMPLOYEES,
+  ROUTES.LEAVES,
+  ROUTES.MONTHLY_SALARY,
+  ROUTES.SALARY,
+  ROUTES.REPORTS,
+  ROUTES.SETTINGS,
 ];
 
 const Sidebar = ({ collapsed, onToggle }) => {
@@ -42,6 +52,18 @@ const Sidebar = ({ collapsed, onToggle }) => {
   const pendingLeaveCount = user?.role === "admin"
     ? leaves.filter((leave) => leave.status === "Pending").length
     : 0;
+  const visibleMenuItems = menuItems.filter((item) =>
+    user?.role === "employee" && (!user.profileComplete || user.mustChangePassword)
+      ? false
+      : item.employeeOnly
+        ? user?.role === "employee"
+        : !item.adminOnly || user?.role === "admin"
+  );
+  if (user?.role === "admin") {
+    visibleMenuItems.sort(
+      (a, b) => adminMenuOrder.indexOf(a.path) - adminMenuOrder.indexOf(b.path),
+    );
+  }
 
   useEffect(() => {
     if (user?.role !== "admin") return undefined;
@@ -119,13 +141,7 @@ const Sidebar = ({ collapsed, onToggle }) => {
       </div>
 
       <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
-        {menuItems.filter((item) =>
-          user?.role === "employee" && (!user.profileComplete || user.mustChangePassword)
-            ? false
-            : item.employeeOnly
-              ? user?.role === "employee"
-              : !item.adminOnly || user?.role === "admin"
-        ).map((item) => (
+        {visibleMenuItems.map((item) => (
           <NavLink
             key={item.path}
             to={item.path}

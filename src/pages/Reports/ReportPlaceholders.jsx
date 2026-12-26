@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useEmployeeContext } from '../../context/EmployeeContext';
-import { useSalaryContext } from '../../context/SalaryContext';
 import { useLeaveContext } from '../../context/LeaveContext';
-import { formatCurrency, formatDate } from '../../utils/formatters';
 import Card from '../../components/ui/Card';
 import Table from '../../components/ui/Table';
 import EmptyState from '../../components/ui/EmptyState';
 import { TableSkeleton } from '../../components/ui/LoadingSkeleton';
+import SalaryTrendChart from '../../components/salary/SalaryTrendChart';
 
 const ReportShell = ({ title, description, loading, error, onRetry, children }) => (
   <Card title={title} subtitle={description}>
@@ -66,50 +65,7 @@ export const EmployeeReport = () => {
 };
 
 export const SalaryReport = () => {
-  const { salarySlips, loading, error, fetchSalarySlips } = useSalaryContext();
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    fetchSalarySlips()
-      .catch(() => {})
-      .finally(() => setReady(true));
-  }, [fetchSalarySlips]);
-
-  const columns = [
-    { key: 'slipId', label: 'Slip ID' },
-    { key: 'employeeName', label: 'Employee' },
-    {
-      key: 'period',
-      label: 'Period',
-      render: (row) => `${row.salaryMonthName} ${row.salaryYear}`,
-    },
-    {
-      key: 'netSalary',
-      label: 'Net Salary',
-      render: (row) => formatCurrency(row.netSalary),
-    },
-    {
-      key: 'generatedAt',
-      label: 'Generated',
-      render: (row) => formatDate(row.generatedAt),
-    },
-  ];
-
-  return (
-    <ReportShell
-      title="Salary Report"
-      description="Salary slip records fetched from database"
-      loading={loading && !ready}
-      error={error}
-      onRetry={fetchSalarySlips}
-    >
-      {salarySlips.length === 0 ? (
-        <EmptyState title="No Salary Data" description="No salary slips found in the database." />
-      ) : (
-        <Table columns={columns} data={salarySlips} />
-      )}
-    </ReportShell>
-  );
+  return <SalaryTrendChart companyView />;
 };
 
 export const LeaveReport = () => {

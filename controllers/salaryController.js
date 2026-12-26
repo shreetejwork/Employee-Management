@@ -62,6 +62,29 @@ const getSalaryTrendRange = (req, employee) => {
   };
 };
 
+const getCompanySalaryTrendRange = (req) => {
+  const { startDate, endDate } = req.query;
+  if (
+    typeof startDate !== 'string' || typeof endDate !== 'string' ||
+    !isValidDateKey(startDate) || !isValidDateKey(endDate) ||
+    startDate > endDate || endDate > getTodayDateKey()
+  ) {
+    return null;
+  }
+
+  const [startYear, startMonth] = startDate.slice(0, 7).split('-').map(Number);
+  const [endYear, endMonth] = endDate.slice(0, 7).split('-').map(Number);
+  if (startYear < 1900) return null;
+  return {
+    startDate,
+    endDate,
+    startYear,
+    startMonth: startMonth - 1,
+    endYear,
+    endMonth: endMonth - 1,
+  };
+};
+
 export const salaryController = {
   async getMonthlyPayroll(req, res) {
     const period = parseSalaryPeriod(req.query.month, req.query.year);
@@ -156,6 +179,37 @@ export const salaryController = {
     } catch (error) {
       console.error('Error fetching employee salary trend:', error);
       return res.status(500).json({ success: false, message: 'Failed to fetch employee salary trend' });
+    }
+  },
+
+  async getCompanySalaryTrend(req, res) {
+    const range = getCompanySalaryTrendRange(req);
+    const { department } = req.query;
+    if (
+      !range ||
+      (department !== undefined &&
+        (typeof department !== 'string' || department.length > 100))
+    ) {
+      return res.status(400).json({ success: false, message: 'Choose a valid date range and department' });
+    }
+
+    try {
+      const data = await SalaryModel.getCompanySalaryTrend({
+        ...range,
+        department: department || null,
+      });
+      return res.status(200).json({
+        success: true,
+        data,
+        range: {
+          startDate: range.startDate,
+          endDate: range.endDate,
+          department: department || null,
+        },
+      });
+    } catch (error) {
+      console.error('Error fetching company salary trend:', error);
+      return res.status(500).json({ success: false, message: 'Failed to fetch company salary trend' });
     }
   },
 

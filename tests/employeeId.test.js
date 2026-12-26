@@ -12,6 +12,28 @@ test('employee IDs use department code, joining year, and padded department-year
   assert.equal(formatEmployeeId('Customer Support', '2025-09-01', 123), 'EMP-CS-2025123');
 });
 
+test('new departments use distinct employee ID codes', () => {
+  const departments = [
+    ['Mechanical Design', 'MD'],
+    ['Mechanical Engineering', 'ME'],
+    ['Electrical', 'ELEC'],
+    ['Electronics', 'ELX'],
+    ['Software', 'SW'],
+    ['HR', 'HR'],
+    ['Accounts', 'ACC'],
+    ['Sales & Marketing', 'SM'],
+    ['Other', 'OTH'],
+  ];
+
+  const ids = departments.map(([department, code]) => (
+    formatEmployeeId(department, '2026-03-14', 1).startsWith(`EMP-${code}-`)
+  ));
+  assert.ok(ids.every(Boolean));
+  assert.equal(new Set(departments.map(([department]) => (
+    formatEmployeeId(department, '2026-03-14', 1)
+  ))).size, departments.length);
+});
+
 test('employee ID sequences only match the same department and joining year', () => {
   assert.equal(getEmployeeIdSequence('EMP-HR-202601', 'Human Resources', '2026-03-14'), 1);
   assert.equal(getEmployeeIdSequence('EMP-ENG-202601', 'Human Resources', '2026-03-14'), 0);

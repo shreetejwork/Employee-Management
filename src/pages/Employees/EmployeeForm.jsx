@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useEmployeeContext } from '../../context/EmployeeContext';
 import { useToastContext } from '../../context/ToastContext';
 import {
-  GENDERS, BLOOD_GROUPS, DEPARTMENTS, DESIGNATIONS, GRADES,
+  GENDERS, BLOOD_GROUPS, DEPARTMENTS, DEPARTMENT_DESIGNATIONS, GRADES,
   EMPLOYMENT_TYPES, EMPLOYEE_STATUS, INDIAN_STATES, COUNTRIES,
 } from '../../constants/formOptions';
 import { validateEmail, validatePhone, validatePAN, validateAadhar, validateIFSC, validatePIN } from '../../utils/validators';
@@ -15,7 +15,11 @@ import TextArea from '../../components/ui/TextArea';
 import FileUpload from '../../components/ui/FileUpload';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
-import { getMonthlySalaryBreakdownFromLpa } from '../../../utils/salaryPackage';
+import { formatCurrency } from '../../utils/formatters';
+import {
+  getMonthlyEmployeePfDeduction,
+  getMonthlySalaryBreakdownFromAnnualCtc,
+} from '../../../utils/salaryPackage';
 
 const packageSalaryFields = [
   { name: 'basicPay', label: 'Basic Pay (50%)' },
@@ -48,7 +52,11 @@ const QuickEmployeeForm = ({ onCancel }) => {
       employmentType: '',
       status: 'Active',
       joiningDate: '',
-      annualPackageLpa: '',
+      annualCtc: '',
+      medicalInsurance: 0,
+      employerPfDeduction: 0,
+      otherPerks: 0,
+      employeePfPercentage: '',
       basicPay: '',
       da: 0,
       hra: 0,
@@ -61,18 +69,38 @@ const QuickEmployeeForm = ({ onCancel }) => {
   });
 
   const selectedDepartment = watch('department');
+  const designations = DEPARTMENT_DESIGNATIONS[selectedDepartment] || [];
   const joiningDate = watch('joiningDate');
-  const annualPackageLpa = watch('annualPackageLpa');
+  const annualCtc = watch('annualCtc');
+  const medicalInsurance = watch('medicalInsurance');
+  const employerPfDeduction = watch('employerPfDeduction');
+  const otherPerks = watch('otherPerks');
+  const employeePfPercentage = watch('employeePfPercentage');
+  const salaryBreakdown = getMonthlySalaryBreakdownFromAnnualCtc(annualCtc, {
+    medicalInsurance,
+    employerPfDeduction,
+    otherPerks,
+  });
+  const monthlyEmployeePf = getMonthlyEmployeePfDeduction(
+    salaryBreakdown?.basicPay,
+    employeePfPercentage,
+  );
+  const monthlyInHandSalary = salaryBreakdown
+    ? packageSalaryFields.reduce(
+        (total, { name }) => total + Number(salaryBreakdown[name] || 0),
+        0,
+      ) - (monthlyEmployeePf || 0)
+    : null;
 
   useEffect(() => {
-    const salaryBreakdown = getMonthlySalaryBreakdownFromLpa(annualPackageLpa);
     packageSalaryFields.forEach(({ name }) => {
       setValue(name, salaryBreakdown ? salaryBreakdown[name] : '', {
         shouldDirty: true,
         shouldValidate: true,
       });
     });
-  }, [annualPackageLpa, setValue]);
+  }, [salaryBreakdown?.basicPay, salaryBreakdown?.hra, salaryBreakdown?.fixedAllowance,
+    salaryBreakdown?.conveyance, salaryBreakdown?.medicalAllowance, setValue]);
 
   useEffect(() => {
     let active = true;
@@ -99,6 +127,13 @@ const QuickEmployeeForm = ({ onCancel }) => {
         ...data,
         profileComplete: false,
         email: '',
+        annualCtc: Number(data.annualCtc),
+        medicalInsurance: Number(data.medicalInsurance || 0),
+        employerPfDeduction: Number(data.employerPfDeduction || 0),
+        otherPerks: Number(data.otherPerks || 0),
+        employeePfPercentage: data.employeePfPercentage === ''
+          ? null
+          : Number(data.employeePfPercentage),
         basicPay: Number(data.basicPay),
         da: Number(data.da || 0),
         hra: Number(data.hra || 0),
@@ -127,8 +162,8 @@ const QuickEmployeeForm = ({ onCancel }) => {
           <Input label="Employee ID (Login ID)" placeholder="Select department and joining date" {...register('employeeId')} readOnly disabled />
           <Input label="Full Name" required error={errors.fullName?.message} {...register('fullName', { required: 'Full name is required' })} />
           <Input label="Mobile Number (Initial Password)" required error={errors.mobile?.message} {...register('mobile', { required: 'Mobile is required', validate: (v) => validatePhone(v) || 'Enter valid 10-digit mobile number' })} />
-          <Select label="Department" required error={errors.department?.message} options={DEPARTMENTS} {...register('department', { required: 'Department is required' })} />
-          <Select label="Designation" required error={errors.designation?.message} options={DESIGNATIONS} {...register('designation', { required: 'Designation is required' })} />
+          <Select label="Department" required error={errors.department?.message} options={DEPARTMENTS} {...register('department', { required: 'Department is required', onChange: () => setValue('designation', '') })} />
+          <Select label="Designation" required error={errors.designation?.message} options={designations} {...register('designation', { required: 'Designation is required' })} />
           <Select label="Grade" required error={errors.grade?.message} options={GRADES} {...register('grade', { required: 'Grade is required' })} />
           <Input label="Joining Date" type="date" required error={errors.joiningDate?.message} {...register('joiningDate', { required: 'Joining date is required' })} />
           <Select label="Employee Type" required error={errors.employmentType?.message} options={EMPLOYMENT_TYPES} {...register('employmentType', { required: 'Employee type is required' })} />
@@ -139,21 +174,60 @@ const QuickEmployeeForm = ({ onCancel }) => {
       <Card title="Salary Details">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <Input
-            label="Annual Package (LPA)"
+            label="Annual CTC (₹)"
             type="number"
             min="0.01"
-            max="1199999.99"
+            max="9999999999.99"
             step="0.01"
-            placeholder="e.g. 6"
+            placeholder="e.g. 600000"
             required
-            error={errors.annualPackageLpa?.message}
-            {...register('annualPackageLpa', {
-              required: 'Annual package is required',
-              validate: (value) => getMonthlySalaryBreakdownFromLpa(value)
+            error={errors.annualCtc?.message}
+            {...register('annualCtc', {
+              required: 'Annual CTC is required',
+              validate: (value) => getMonthlySalaryBreakdownFromAnnualCtc(value, {
+                medicalInsurance,
+                employerPfDeduction,
+                otherPerks,
+              })
                 ? true
-                : 'Enter a valid annual package',
+                : 'CTC must be greater than the annual benefits',
             })}
           />
+          <Input label="Medical Insurance (Annual ₹)" type="number" min="0" step="0.01" {...register('medicalInsurance')} />
+          <Input label="Employer PF Deduction (Annual ₹)" type="number" min="0" step="0.01" {...register('employerPfDeduction')} />
+          <Input label="Other Perks (Annual ₹)" type="number" min="0" step="0.01" {...register('otherPerks')} />
+        </div>
+
+        <div className="mt-4 rounded-lg bg-primary-light p-4">
+          <p className="text-sm text-text-secondary">Annual salary available for monthly breakup</p>
+          <p className="mt-1 text-lg font-bold text-primary">
+            {salaryBreakdown ? formatCurrency(salaryBreakdown.remainingAnnualCtc) : 'Enter a valid CTC and benefits'}
+          </p>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <Input
+            label="Employee PF Deduction (%)"
+            type="number"
+            min="0"
+            max="100"
+            step="0.01"
+            error={errors.employeePfPercentage?.message}
+            {...register('employeePfPercentage', {
+              min: { value: 0, message: 'Percentage cannot be negative' },
+              max: { value: 100, message: 'Percentage cannot exceed 100' },
+            })}
+          />
+          <Input
+            label="Monthly Employee PF Deduction (₹)"
+            type="number"
+            value={monthlyEmployeePf ?? ''}
+            readOnly
+          />
+        </div>
+
+        <p className="mt-5 mb-3 text-sm font-medium text-primary">Monthly Salary Breakup</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {packageSalaryFields.map(({ name, label }) => (
             <Input
               key={name}
@@ -170,6 +244,14 @@ const QuickEmployeeForm = ({ onCancel }) => {
                 : {})}
             />
           ))}
+        </div>
+        <div className="mt-4 rounded-lg bg-primary-light p-4">
+          <p className="text-sm text-text-secondary">Estimated Monthly In-Hand Salary</p>
+          <p className="mt-1 text-lg font-bold text-primary">
+            {monthlyInHandSalary === null
+              ? 'Enter a valid CTC and benefits'
+              : formatCurrency(monthlyInHandSalary)}
+          </p>
         </div>
       </Card>
 
@@ -204,6 +286,7 @@ const FullEmployeeForm = ({ editData = null, onCancel }) => {
   });
 
   const selectedDepartment = watch('department');
+  const designations = DEPARTMENT_DESIGNATIONS[selectedDepartment] || [];
   const joiningDate = watch('joiningDate');
 
   useEffect(() => {
@@ -299,8 +382,8 @@ const FullEmployeeForm = ({ editData = null, onCancel }) => {
 
       <Card title="Employment Information">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <Select label="Department" required error={errors.department?.message} options={DEPARTMENTS} {...register('department', { required: 'Department is required' })} />
-          <Select label="Designation" required error={errors.designation?.message} options={DESIGNATIONS} {...register('designation', { required: 'Designation is required' })} />
+          <Select label="Department" required error={errors.department?.message} options={DEPARTMENTS} {...register('department', { required: 'Department is required', onChange: () => setValue('designation', '') })} />
+          <Select label="Designation" required error={errors.designation?.message} options={designations} {...register('designation', { required: 'Designation is required' })} />
           <Select label="Grade" required error={errors.grade?.message} options={GRADES} {...register('grade', { required: 'Grade is required' })} />
           <Input label="Joining Date" type="date" required error={errors.joiningDate?.message} {...register('joiningDate', { required: 'Joining date is required' })} />
           <Select label="Employment Type" required error={errors.employmentType?.message} options={EMPLOYMENT_TYPES} {...register('employmentType', { required: 'Employment type is required' })} />

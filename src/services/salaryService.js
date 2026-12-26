@@ -133,6 +133,13 @@ export const salaryService = {
     return res.data || [];
   },
 
+  async getCompanySalaryTrend(startDate, endDate, department) {
+    const params = new URLSearchParams({ startDate, endDate });
+    if (department) params.set('department', department);
+    const res = await api.get(`/salaries/company-trend?${params.toString()}`);
+    return res.data || [];
+  },
+
   async getSalaryHistory() {
     const res = await api.get("/salaries/history");
     return (res.data || []).map((slip) => ({

@@ -124,6 +124,124 @@ export const SalaryModel = {
     }));
   },
 
+  async getCompanySalaryTrend({
+    startYear,
+    startMonth,
+    endDate,
+    endYear,
+    endMonth,
+    department,
+  }) {
+    const conditions = [
+      '(ss.salaryYear > ? OR (ss.salaryYear = ? AND ss.salaryMonth >= ?))',
+      '(ss.salaryYear < ? OR (ss.salaryYear = ? AND ss.salaryMonth <= ?))',
+    ];
+    const params = [
+      startYear,
+      startYear,
+      startMonth,
+      endYear,
+      endYear,
+      endMonth,
+    ];
+    if (department) {
+      conditions.push('emp.department = ?');
+      params.push(department);
+    }
+
+    const [rows] = await pool.query(
+      `SELECT ss.salaryMonth, ss.salaryYear, SUM(ss.finalPay) AS finalPay,
+              COUNT(DISTINCT ss.employee_id) AS employeeCount
+       FROM salary_slips ss
+       JOIN employees emp ON emp.id = ss.employee_id
+       WHERE ${conditions.join(' AND ')}
+       GROUP BY ss.salaryYear, ss.salaryMonth
+       ORDER BY ss.salaryYear, ss.salaryMonth`,
+      params,
+    );
+
+    const employeeConditions = ['status = ?', 'joiningDate <= ?'];
+    const employeeParams = ['Active', endDate];
+    if (department) {
+      employeeConditions.push('department = ?');
+      employeeParams.push(department);
+    }
+    const [employeeBenefitRows] = await pool.query(
+      `SELECT YEAR(joiningDate) AS joiningYear, MONTH(joiningDate) - 1 AS joiningMonth,
+              SUM(COALESCE(medicalInsurance, 0)) AS medicalInsurance,
+              SUM(COALESCE(employerPfDeduction, 0)) AS employerPfDeduction,
+              SUM(COALESCE(otherPerks, 0)) AS otherPerks,
+              COUNT(*) AS employeeCount
+       FROM employees
+       WHERE ${employeeConditions.join(' AND ')}
+       GROUP BY YEAR(joiningDate), MONTH(joiningDate)
+       ORDER BY joiningYear, joiningMonth`,
+      employeeParams,
+    );
+
+    const salaryByMonth = new Map(rows.map((row) => [
+      `${row.salaryYear}-${row.salaryMonth}`,
+      row,
+    ]));
+    const benefitsByJoiningMonth = new Map(employeeBenefitRows.map((row) => [
+      `${row.joiningYear}-${Number(row.joiningMonth)}`,
+      row,
+    ]));
+    const benefits = {
+      medicalInsurance: 0,
+      employerPfDeduction: 0,
+      otherPerks: 0,
+      employeeCount: 0,
+    };
+    for (const row of employeeBenefitRows) {
+      const joiningYear = Number(row.joiningYear);
+      const joiningMonth = Number(row.joiningMonth);
+      if (
+        joiningYear < startYear ||
+        (joiningYear === startYear && joiningMonth < startMonth)
+      ) {
+        benefits.medicalInsurance += Number(row.medicalInsurance);
+        benefits.employerPfDeduction += Number(row.employerPfDeduction);
+        benefits.otherPerks += Number(row.otherPerks);
+        benefits.employeeCount += Number(row.employeeCount);
+      }
+    }
+    const result = [];
+    const monthlyBenefitSpend = (annualAmount) =>
+      Math.round((annualAmount / 12 + Number.EPSILON) * 100) / 100;
+
+    for (let year = startYear, month = startMonth; year < endYear || (year === endYear && month <= endMonth);) {
+      const key = `${year}-${month}`;
+      const newJoiners = benefitsByJoiningMonth.get(key);
+      if (newJoiners) {
+        benefits.medicalInsurance += Number(newJoiners.medicalInsurance);
+        benefits.employerPfDeduction += Number(newJoiners.employerPfDeduction);
+        benefits.otherPerks += Number(newJoiners.otherPerks);
+        benefits.employeeCount += Number(newJoiners.employeeCount);
+      }
+
+      const salary = salaryByMonth.get(key);
+      result.push({
+        salaryMonth: month,
+        salaryMonthName: MONTHS[month],
+        salaryYear: year,
+        finalPay: salary ? Number(salary.finalPay) : null,
+        employeeCount: salary ? Number(salary.employeeCount) : null,
+        medicalInsuranceSpend: monthlyBenefitSpend(benefits.medicalInsurance),
+        employerPfDeductionSpend: monthlyBenefitSpend(benefits.employerPfDeduction),
+        otherPerksSpend: monthlyBenefitSpend(benefits.otherPerks),
+        benefitEmployeeCount: benefits.employeeCount,
+      });
+
+      month += 1;
+      if (month > 11) {
+        year += 1;
+        month = 0;
+      }
+    }
+    return result;
+  },
+
   async getNextSlipId() {
     const [rows] = await pool.query('SELECT slipId FROM salary_slips');
     let maxNum = 0;

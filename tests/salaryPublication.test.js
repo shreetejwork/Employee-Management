@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import pool from '../config/db.js';
 import { salaryController } from '../controllers/salaryController.js';
 import { EmployeeModel } from '../models/employee.js';
 import { SalaryModel } from '../models/salary.js';
@@ -187,5 +188,129 @@ test('admin salary trend is scoped to the selected employee', async () => {
   } finally {
     EmployeeModel.getById = originalGetEmployee;
     SalaryModel.getSalaryTrend = originalGetTrend;
+  }
+});
+
+test('admin company salary trend aggregates the selected date range and department', async () => {
+  const original = SalaryModel.getCompanySalaryTrend;
+  const today = new Date();
+  const startDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
+  const endDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  let args;
+  SalaryModel.getCompanySalaryTrend = async (options) => {
+    args = options;
+    return [{
+      salaryMonth: today.getMonth(),
+      salaryYear: today.getFullYear(),
+      finalPay: 125000,
+      employeeCount: 5,
+    }];
+  };
+
+  try {
+    const response = await invoke(salaryController.getCompanySalaryTrend, {
+      query: {
+        startDate,
+        endDate,
+        department: 'Engineering',
+      },
+      user: { role: 'admin' },
+    });
+
+    assert.deepEqual(args, {
+      startDate,
+      endDate,
+      startYear: today.getFullYear(),
+      startMonth: today.getMonth(),
+      endYear: today.getFullYear(),
+      endMonth: today.getMonth(),
+      department: 'Engineering',
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data[0].finalPay, 125000);
+    assert.equal(response.body.data[0].employeeCount, 5);
+  } finally {
+    SalaryModel.getCompanySalaryTrend = original;
+  }
+});
+
+test('company spend trend includes monthly employee benefits from prior and new joiners', async () => {
+  const originalQuery = pool.query;
+  let queryCount = 0;
+  pool.query = async () => {
+    queryCount += 1;
+    if (queryCount === 1) {
+      return [[{
+        salaryMonth: 0,
+        salaryYear: 2026,
+        finalPay: 26000,
+        employeeCount: 1,
+      }]];
+    }
+    return [[
+      {
+        joiningYear: 2025,
+        joiningMonth: 5,
+        medicalInsurance: 12000,
+        employerPfDeduction: 24000,
+        otherPerks: 6000,
+        employeeCount: 1,
+      },
+      {
+        joiningYear: 2026,
+        joiningMonth: 1,
+        medicalInsurance: 6000,
+        employerPfDeduction: 12000,
+        otherPerks: 3000,
+        employeeCount: 1,
+      },
+    ]];
+  };
+
+  try {
+    const trend = await SalaryModel.getCompanySalaryTrend({
+      startDate: '2026-01-01',
+      startYear: 2026,
+      startMonth: 0,
+      endDate: '2026-02-28',
+      endYear: 2026,
+      endMonth: 1,
+    });
+
+    assert.equal(trend.length, 2);
+    assert.equal(trend[0].finalPay, 26000);
+    assert.equal(trend[0].medicalInsuranceSpend, 1000);
+    assert.equal(trend[0].employerPfDeductionSpend, 2000);
+    assert.equal(trend[0].otherPerksSpend, 500);
+    assert.equal(trend[1].finalPay, null);
+    assert.equal(trend[1].medicalInsuranceSpend, 1500);
+    assert.equal(trend[1].benefitEmployeeCount, 2);
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
+test('admin company salary trend rejects invalid or future date ranges', async () => {
+  const original = SalaryModel.getCompanySalaryTrend;
+  const today = new Date();
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  const tomorrowDate = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+  const todayDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  let called = false;
+  SalaryModel.getCompanySalaryTrend = async () => {
+    called = true;
+    return [];
+  };
+
+  try {
+    const response = await invoke(salaryController.getCompanySalaryTrend, {
+      query: { startDate: tomorrowDate, endDate: todayDate },
+      user: { role: 'admin' },
+    });
+
+    assert.equal(response.status, 400);
+    assert.equal(called, false);
+  } finally {
+    SalaryModel.getCompanySalaryTrend = original;
   }
 });

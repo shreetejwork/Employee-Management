@@ -14,6 +14,7 @@ router.get('/monthly', requireRole('admin'), salaryController.getMonthlyPayroll)
 router.post('/monthly/generate', requireRole('admin'), salaryController.generateMonthly);
 router.post('/monthly/publish', requireRole('admin'), salaryController.publishMonthlySlip);
 router.post('/monthly/bonus', requireRole('admin'), salaryController.updateMonthlyBonus);
+router.get('/company-trend', requireRole('admin'), salaryController.getCompanySalaryTrend);
 router.get('/my-trend', requireRole('employee'), salaryController.getMySalaryTrend);
 router.get('/trend/:employeeId', requireRole('admin'), salaryController.getEmployeeSalaryTrend);
 router.get('/my-slip', requireRole('employee'), salaryController.getEmployeeSlip);

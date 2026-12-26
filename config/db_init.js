@@ -182,6 +182,20 @@ export const initializeDatabase = async () => {
         "ALTER TABLE employees ADD COLUMN profileComplete TINYINT(1) NOT NULL DEFAULT 1",
       );
     }
+    const employeeSalaryColumns = [
+      ["annualCtc", "DECIMAL(12,2) NULL DEFAULT NULL"],
+      ["medicalInsurance", "DECIMAL(12,2) NOT NULL DEFAULT 0.00"],
+      ["employerPfDeduction", "DECIMAL(12,2) NOT NULL DEFAULT 0.00"],
+      ["otherPerks", "DECIMAL(12,2) NOT NULL DEFAULT 0.00"],
+      ["employeePfPercentage", "DECIMAL(5,2) NULL DEFAULT NULL"],
+    ];
+    for (const [column, definition] of employeeSalaryColumns) {
+      if (!existingEmployeeColumns.has(column)) {
+        await connection.query(
+          `ALTER TABLE employees ADD COLUMN ${column} ${definition}`,
+        );
+      }
+    }
     if (
       employeeColumns.some(
         ({ COLUMN_NAME, IS_NULLABLE }) =>

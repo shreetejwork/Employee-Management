@@ -70,7 +70,6 @@ const SalarySlipPreview = ({ slip, employee }) => {
       <div className="flex items-start justify-between mb-4 pb-3 border-b border-border">
         <p className="text-sm font-semibold text-primary tracking-wide">SALARY SLIP</p>
         <div className="text-right text-xs text-text-secondary space-y-0.5">
-          <p>{slip.slipId || 'PREVIEW'}</p>
           <p>
             {slip.salaryMonthName} {slip.salaryYear}
           </p>

@@ -1,7 +1,10 @@
 import { EmployeeModel } from "../models/employee.js";
 import { normalizePhones } from "../utils/normalizePhones.js";
 import { getJoiningYear } from "../utils/employeeId.js";
-import { getMonthlySalaryBreakdownFromLpa } from "../utils/salaryPackage.js";
+import {
+  getMonthlySalaryBreakdownFromAnnualCtc,
+  getMonthlySalaryBreakdownFromLpa,
+} from "../utils/salaryPackage.js";
 
 const sanitizeEmployeeData = (employeeData) => ({
   ...employeeData,
@@ -84,7 +87,24 @@ export const employeeController = {
 
   async create(req, res) {
     const employeeData = sanitizeEmployeeData(req.body);
-    if (employeeData.annualPackageLpa !== undefined) {
+    if (employeeData.annualCtc !== undefined) {
+      const packageBreakdown = getMonthlySalaryBreakdownFromAnnualCtc(
+        employeeData.annualCtc,
+        {
+          medicalInsurance: employeeData.medicalInsurance,
+          employerPfDeduction: employeeData.employerPfDeduction,
+          otherPerks: employeeData.otherPerks,
+        },
+      );
+      if (!packageBreakdown) {
+        return res.status(400).json({
+          success: false,
+          message: 'Annual CTC must exceed valid annual benefit amounts',
+        });
+      }
+      delete packageBreakdown.remainingAnnualCtc;
+      Object.assign(employeeData, packageBreakdown);
+    } else if (employeeData.annualPackageLpa !== undefined) {
       const salaryBreakdown = getMonthlySalaryBreakdownFromLpa(employeeData.annualPackageLpa);
       if (!salaryBreakdown) {
         return res.status(400).json({
@@ -105,12 +125,18 @@ export const employeeController = {
     );
     const salaryFields = [
       'basicPay', 'da', 'hra', 'fixedAllowance', 'medicalAllowance',
-      'conveyance', 'fba', 'otherAllowances',
+      'conveyance', 'fba', 'otherAllowances', 'medicalInsurance',
+      'employerPfDeduction', 'otherPerks',
     ];
     const hasInvalidSalary = salaryFields.some(
       (field) => employeeData[field] !== undefined &&
         (!Number.isFinite(Number(employeeData[field])) || Number(employeeData[field]) < 0),
     );
+    const employeePfPercentage = employeeData.employeePfPercentage;
+    const hasInvalidEmployeePfPercentage = employeePfPercentage != null &&
+      (!Number.isFinite(Number(employeePfPercentage)) ||
+        Number(employeePfPercentage) < 0 ||
+        Number(employeePfPercentage) > 100);
     const joiningDate = new Date(`${employeeData.joiningDate}T00:00:00Z`);
     const validJoiningDate =
       Number.isFinite(joiningDate.getTime()) &&
@@ -122,7 +148,8 @@ export const employeeController = {
       Number(employeeData.basicPay) <= 0 ||
       !validJoiningDate ||
       !['Active', 'Inactive'].includes(employeeData.status) ||
-      hasInvalidSalary
+      hasInvalidSalary ||
+      hasInvalidEmployeePfPercentage
     ) {
       return res.status(400).json({
         success: false,
