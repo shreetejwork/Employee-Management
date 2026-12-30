@@ -25,7 +25,7 @@ async function releaseEmployeeIdLock(connection, lockName) {
 }
 
 export const EmployeeModel = {
-  async getAll({ search, department, status, grade }) {
+  async getAll({ search, department, status, grade, organization }) {
     let query = 'SELECT * FROM employees WHERE 1=1';
     const params = [];
 
@@ -45,6 +45,10 @@ export const EmployeeModel = {
     if (grade) {
       query += ' AND grade = ?';
       params.push(grade);
+    }
+    if (organization) {
+      query += ' AND organization = ?';
+      params.push(organization);
     }
 
     // Default sorting
@@ -124,15 +128,17 @@ export const EmployeeModel = {
         INSERT INTO employees (
           id, employeeId, fullName, fatherName, motherName, gender, dateOfBirth, bloodGroup,
           mobile, email, currentAddress, permanentAddress, city, state, country, pinCode,
-          department, designation, grade, joiningDate, employmentType, status,
+          department, designation, grade, joiningDate, employmentType, status, organization,
           annualCtc, medicalInsurance, employerPfDeduction, otherPerks, employeePfPercentage,
           basicPay, da, hra, fixedAllowance, medicalAllowance, conveyance, fba, otherAllowances,
           panNumber, aadharNumber, bankName, accountNumber, ifscCode,
+          location, providentFundNumber, uan, esiIp,
           emergencyContactName, emergencyContactNumber, photo, remarks, profileComplete
         ) VALUES (
           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+          ?, ?, ?, ?
         )
       `;
 
@@ -159,6 +165,7 @@ export const EmployeeModel = {
         employeeData.joiningDate,
         employeeData.employmentType,
         employeeData.status || 'Active',
+        employeeData.organization || 'WinRender Systems',
         employeeData.annualCtc == null ? null : Number(employeeData.annualCtc),
         Number(employeeData.medicalInsurance) || 0.00,
         Number(employeeData.employerPfDeduction) || 0.00,
@@ -179,6 +186,10 @@ export const EmployeeModel = {
         employeeData.bankName || '',
         employeeData.accountNumber || '',
         employeeData.ifscCode || '',
+        employeeData.location || employeeData.city || '',
+        employeeData.providentFundNumber || '',
+        employeeData.uan || '',
+        employeeData.esiIp || '',
         employeeData.emergencyContactName || '',
         employeeData.emergencyContactNumber || '',
         employeeData.photo || null,
@@ -280,10 +291,11 @@ export const EmployeeModel = {
         UPDATE employees SET
           employeeId = ?, fullName = ?, fatherName = ?, motherName = ?, gender = ?, dateOfBirth = ?, bloodGroup = ?,
           mobile = ?, email = ?, currentAddress = ?, permanentAddress = ?, city = ?, state = ?, country = ?, pinCode = ?,
-          department = ?, designation = ?, grade = ?, joiningDate = ?, employmentType = ?, status = ?,
+          department = ?, designation = ?, grade = ?, joiningDate = ?, employmentType = ?, status = ?, organization = ?,
           annualCtc = ?, medicalInsurance = ?, employerPfDeduction = ?, otherPerks = ?, employeePfPercentage = ?,
           basicPay = ?, da = ?, hra = ?, fixedAllowance = ?, medicalAllowance = ?, conveyance = ?, fba = ?, otherAllowances = ?,
           panNumber = ?, aadharNumber = ?, bankName = ?, accountNumber = ?, ifscCode = ?,
+          location = ?, providentFundNumber = ?, uan = ?, esiIp = ?,
           emergencyContactName = ?, emergencyContactNumber = ?, photo = ?, remarks = ?,
           updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
@@ -311,6 +323,7 @@ export const EmployeeModel = {
         employeeData.joiningDate,
         employeeData.employmentType,
         employeeData.status,
+        employeeData.organization || 'WinRender Systems',
         employeeData.annualCtc == null ? null : Number(employeeData.annualCtc),
         Number(employeeData.medicalInsurance) || 0.00,
         Number(employeeData.employerPfDeduction) || 0.00,
@@ -331,6 +344,10 @@ export const EmployeeModel = {
         employeeData.bankName,
         employeeData.accountNumber,
         employeeData.ifscCode,
+        employeeData.location || employeeData.city || '',
+        employeeData.providentFundNumber || '',
+        employeeData.uan || '',
+        employeeData.esiIp || '',
         employeeData.emergencyContactName,
         employeeData.emergencyContactNumber,
         employeeData.photo || null,

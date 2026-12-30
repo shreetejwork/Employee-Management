@@ -20,16 +20,18 @@ const employeeManagedProfileFields = [
   'country', 'pinCode', 'panNumber', 'aadharNumber',
   'emergencyContactName', 'emergencyContactNumber', 'photo', 'remarks',
 ];
+const ORGANIZATIONS = ['WinRender Systems', 'Enviro Systems'];
 
 export const employeeController = {
   async getAll(req, res) {
     try {
-      const { search, department, status, grade } = req.query;
+      const { search, department, status, grade, organization } = req.query;
       const employees = await EmployeeModel.getAll({
         search,
         department,
         status,
         grade,
+        organization,
       });
       return res.status(200).json({ success: true, data: employees });
     } catch (error) {
@@ -87,6 +89,12 @@ export const employeeController = {
 
   async create(req, res) {
     const employeeData = sanitizeEmployeeData(req.body);
+    if (!ORGANIZATIONS.includes(employeeData.organization)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Select a valid organization',
+      });
+    }
     if (employeeData.annualCtc !== undefined) {
       const packageBreakdown = getMonthlySalaryBreakdownFromAnnualCtc(
         employeeData.annualCtc,
@@ -190,6 +198,12 @@ export const employeeController = {
           employeeManagedProfileFields.map((field) => [field, existingEmployee[field]]),
         ),
       };
+      if (!ORGANIZATIONS.includes(employeeData.organization)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Select a valid organization',
+        });
+      }
       const updated = await EmployeeModel.update(id, employeeData);
       if (!updated) {
         return res

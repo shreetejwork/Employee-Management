@@ -77,16 +77,19 @@ const buildSlipContext = (
 };
 
 export const salaryService = {
-  async getMonthlyPayroll(month, year) {
-    const res = await api.get(`/salaries/monthly?month=${month}&year=${year}`);
+  async getMonthlyPayroll(month, year, organization) {
+    const params = new URLSearchParams({ month: String(month), year: String(year) });
+    if (organization) params.set('organization', organization);
+    const res = await api.get(`/salaries/monthly?${params.toString()}`);
     return res.data || [];
   },
 
-  async generateMonthlySalarySlip(employeeId, month, year) {
+  async generateMonthlySalarySlip(employeeId, month, year, organization) {
     const res = await api.post('/salaries/monthly/generate', {
       employee_id: employeeId,
       salaryMonth: Number(month),
       salaryYear: Number(year),
+      organization,
     });
     return res.data;
   },
@@ -133,9 +136,10 @@ export const salaryService = {
     return res.data || [];
   },
 
-  async getCompanySalaryTrend(startDate, endDate, department) {
+  async getCompanySalaryTrend(startDate, endDate, department, organization) {
     const params = new URLSearchParams({ startDate, endDate });
     if (department) params.set('department', department);
+    if (organization) params.set('organization', organization);
     const res = await api.get(`/salaries/company-trend?${params.toString()}`);
     return res.data || [];
   },

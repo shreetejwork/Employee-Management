@@ -1,9 +1,58 @@
 import { useCompanyContext } from "../../context/CompanyContext";
 import CompanyLogo from "../ui/CompanyLogo";
+import salaryLogo from "../../assets/wrs-pdf-logo.png";
 
 /** Official letterhead block — salary slips & printable documents */
-const CompanyLetterhead = () => {
+const CompanyLetterhead = ({ compact = false, black = false }) => {
   const { companyInfo } = useCompanyContext();
+
+  if (compact) {
+    return (
+      <div
+        className="border-b-2"
+        style={{ borderBottomColor: black ? '#000000' : undefined, paddingBottom: '8px', marginBottom: '8px' }}
+      >
+        <div className="flex items-center gap-3">
+          <img
+            src={salaryLogo}
+            alt="WinRender Systems LLP"
+            draggable={false}
+            style={{ width: '168px', height: '56px', objectFit: 'contain', flexShrink: 0 }}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-right">
+              <h2
+                className="font-bold"
+                style={{ color: black ? '#1A4DB5' : undefined, fontSize: '19px', lineHeight: '1.1' }}
+              >
+                {companyInfo.name}
+              </h2>
+              <div style={{ fontSize: '8px', lineHeight: '1.25', color: '#6B7280', marginTop: '2px' }}>
+                <div>{companyInfo.registeredOffice}</div>
+                <div>{companyInfo.manufacturingUnit}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div
+          className="border-t"
+          style={{
+            borderTopColor: 'rgba(229, 231, 235, 0.8)',
+            marginTop: '6px',
+            paddingTop: '5px',
+            display: 'flex',
+            flexDirection: 'column',
+            fontSize: '8px',
+            lineHeight: '1.25',
+            color: '#6B7280',
+          }}
+        >
+          <p>{companyInfo.website}</p>
+          <p>{companyInfo.email}</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
   <div className="border-b-2 border-primary pb-4 mb-4">

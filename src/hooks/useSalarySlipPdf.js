@@ -33,18 +33,7 @@ export const useSalarySlipPdf = () => {
   const handleDownloadPdf = useCallback(async (filename) => {
     setDownloading(true);
     try {
-      let document = pdfDoc;
-      if (!document) {
-        setGeneratingPdf(true);
-        try {
-          document = await generateSalarySlipPdf('salary-slip-print');
-          setPdfDoc(document);
-          setPdfReady(true);
-        } finally {
-          setGeneratingPdf(false);
-        }
-      }
-      await downloadSalarySlipPdf(document, filename);
+      await downloadSalarySlipPdf(null, filename);
     } finally {
       setDownloading(false);
     }
@@ -56,7 +45,7 @@ export const useSalarySlipPdf = () => {
     }
     setPrinting(true);
     try {
-      printSalarySlip();
+      printSalarySlip('salary-slip-print');
     } finally {
       setTimeout(() => setPrinting(false), 500);
     }

@@ -78,6 +78,7 @@ const SalaryTrendChart = ({
   joiningDate,
   employeeView = false,
   companyView = false,
+  adminIndividualView = false,
 }) => {
   const now = new Date();
   const today = toDateKey(now);
@@ -90,12 +91,14 @@ const SalaryTrendChart = ({
   const [startDate, setStartDate] = useState(defaultStartDate);
   const [endDate, setEndDate] = useState(today);
   const [department, setDepartment] = useState('');
+  const [organization, setOrganization] = useState('WinRender Systems');
   const [spendType, setSpendType] = useState('salary');
   const [appliedRange, setAppliedRange] = useState({
     startDate: defaultStartDate,
     endDate: today,
   });
   const [appliedDepartment, setAppliedDepartment] = useState('');
+  const [appliedOrganization, setAppliedOrganization] = useState('WinRender Systems');
   const [slips, setSlips] = useState([]);
   const [loading, setLoading] = useState(true);
   const { addToast } = useToastContext();
@@ -109,6 +112,7 @@ const SalaryTrendChart = ({
           appliedRange.startDate,
           appliedRange.endDate,
           appliedDepartment,
+          appliedOrganization,
         )
       : employeeView
           ? salaryService.getMySalaryTrend(appliedRange.startDate, appliedRange.endDate)
@@ -136,6 +140,7 @@ const SalaryTrendChart = ({
   }, [
     addToast,
     appliedDepartment,
+    appliedOrganization,
     appliedRange.endDate,
     appliedRange.startDate,
     companyView,
@@ -148,9 +153,9 @@ const SalaryTrendChart = ({
       slips,
       appliedRange.startDate,
       appliedRange.endDate,
-      companyView ? spendType : 'salary',
+      companyView || adminIndividualView ? spendType : 'salary',
     ),
-    [appliedRange.endDate, appliedRange.startDate, companyView, slips, spendType],
+    [adminIndividualView, appliedRange.endDate, appliedRange.startDate, companyView, slips, spendType],
   );
   const populatedSeries = series.filter((point) => point.value !== null);
   const totalSpend = populatedSeries.reduce((total, point) => total + point.value, 0);
@@ -189,17 +194,28 @@ const SalaryTrendChart = ({
     }
     setAppliedRange({ startDate, endDate });
     setAppliedDepartment(department);
+    setAppliedOrganization(organization);
   };
 
   return (
-    <Card title={companyView && spendType !== 'salary' ? `${spendLabel} Spend Trend` : companyView ? 'Company Salary Trend' : 'Salary Histogram'}>
+    <Card title={
+      (companyView || adminIndividualView) && spendType !== 'salary'
+        ? `${spendLabel} Spend Trend`
+        : companyView
+          ? 'Company Salary Trend'
+          : 'Salary Histogram'
+    }>
       <div className="space-y-5">
         <div>
           <p className="text-sm text-text-secondary">
-            {companyView
+            {companyView || adminIndividualView
               ? spendType === 'salary'
-                ? 'Monthly final pay across generated employee salary slips. The selected date range includes each touched salary month.'
-                : `Estimated monthly ${spendLabel.toLowerCase()} spend for active employees, based on annual benefits and their joining dates.`
+                ? adminIndividualView
+                  ? 'Monthly final pay recorded for this employee in the selected date range.'
+                  : 'Monthly final pay across generated employee salary slips. The selected date range includes each touched salary month.'
+                : adminIndividualView
+                  ? `Monthly ${spendLabel.toLowerCase()} spend for this employee, based on the annual benefit and joining date.`
+                  : `Estimated monthly ${spendLabel.toLowerCase()} spend for active employees, based on annual benefits and their joining dates.`
               : "Monthly final pay from the employee's joining date; choose a date range to filter the histogram."}
             {employeeView ? ' Only published salary slips are shown.' : !companyView ? ' Generated salary slips are shown.' : ''}
           </p>
@@ -209,8 +225,10 @@ const SalaryTrendChart = ({
           onSubmit={applyDateRange}
           className={`grid grid-cols-1 gap-4 items-end ${
             companyView
-              ? 'sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_auto]'
-              : 'sm:grid-cols-[1fr_1fr_auto]'
+                ? 'sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_1fr_auto]'
+                : adminIndividualView
+                  ? 'sm:grid-cols-[1fr_1fr_1fr_auto]'
+                  : 'sm:grid-cols-[1fr_1fr_auto]'
           }`}
         >
           <Input
@@ -233,6 +251,17 @@ const SalaryTrendChart = ({
           />
           {companyView && (
             <Select
+              label="Organization"
+              options={[
+                { value: 'WinRender Systems', label: 'WinRender Systems' },
+                { value: 'Enviro Systems', label: 'Enviro Systems' },
+              ]}
+              value={organization}
+              onChange={(event) => setOrganization(event.target.value)}
+            />
+          )}
+          {companyView && (
+            <Select
               label="Department"
               placeholder="All Departments"
               options={DEPARTMENTS}
@@ -241,6 +270,14 @@ const SalaryTrendChart = ({
             />
           )}
           {companyView && (
+            <Select
+              label="Company Spend"
+              options={COMPANY_SPEND_OPTIONS}
+              value={spendType}
+              onChange={(event) => setSpendType(event.target.value)}
+            />
+          )}
+          {adminIndividualView && (
             <Select
               label="Company Spend"
               options={COMPANY_SPEND_OPTIONS}
@@ -262,20 +299,20 @@ const SalaryTrendChart = ({
           />
         ) : (
           <>
-            <div className={`grid grid-cols-1 gap-3 ${companyView ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+            <div className={`grid grid-cols-1 gap-3 ${companyView || adminIndividualView ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
               <div className="rounded-lg bg-primary-light p-3">
                 <p className="text-xs text-text-secondary">
-                  {companyView ? 'Total Company Spend' : 'Total Final Pay'}
+                  {companyView ? 'Total Company Spend' : adminIndividualView ? 'Total Employee Spend' : 'Total Final Pay'}
                 </p>
                 <p className="mt-1 text-lg font-bold text-primary">{formatCurrency(totalSpend)}</p>
               </div>
               <div className="rounded-lg bg-card p-3">
                 <p className="text-xs text-text-secondary">
-                  {companyView ? 'Average Monthly Spend' : 'Average per Salary Month'}
+                  {companyView || adminIndividualView ? 'Average Monthly Spend' : 'Average per Salary Month'}
                 </p>
                 <p className="mt-1 text-lg font-bold text-text">{formatCurrency(averageSpend)}</p>
               </div>
-              {!companyView && (
+              {!companyView && !adminIndividualView && (
                 <div className="rounded-lg bg-card p-3">
                   <p className="text-xs text-text-secondary">Salary Months</p>
                   <p className="mt-1 text-lg font-bold text-text">{populatedSeries.length}</p>
@@ -375,10 +412,14 @@ const SalaryTrendChart = ({
               </svg>
             </div>
             <p className="text-xs text-text-secondary">
-              {companyView
+              {companyView || adminIndividualView
                 ? spendType === 'salary'
-                  ? 'Each bar shows combined final pay from generated salary slips; tooltips include employees with a slip.'
-                  : 'Benefits are annual amounts divided by 12, shown for active employees from their joining month.'
+                  ? adminIndividualView
+                    ? 'Each bar shows this employee’s final pay for that month.'
+                    : 'Each bar shows combined final pay from generated salary slips; tooltips include employees with a slip.'
+                  : adminIndividualView
+                    ? 'Benefits are annual amounts divided by 12, shown from this employee’s joining month.'
+                    : 'Benefits are annual amounts divided by 12, shown for active employees from their joining month.'
                 : 'Each bar shows the final pay recorded on that month’s salary slip. Empty months have no generated slip.'}
             </p>
           </>

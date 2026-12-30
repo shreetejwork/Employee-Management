@@ -88,13 +88,17 @@ const getCompanySalaryTrendRange = (req) => {
 export const salaryController = {
   async getMonthlyPayroll(req, res) {
     const period = parseSalaryPeriod(req.query.month, req.query.year);
+    const organization = req.query.organization;
+    if (organization && !['WinRender Systems', 'Enviro Systems'].includes(organization)) {
+      return res.status(400).json({ success: false, message: 'Choose a valid organization' });
+    }
     if (!period) {
       return res.status(400).json({ success: false, message: 'Choose a valid salary month and year' });
     }
 
     try {
       const monthEnd = getMonthEndDate(period.monthIndex, period.salaryYear);
-      const employees = (await EmployeeModel.getAll({}))
+      const employees = (await EmployeeModel.getAll({ organization }))
         .filter((employee) =>
           employee.status === 'Active' && toDateKey(employee.joiningDate) <= monthEnd,
         );
@@ -123,7 +127,15 @@ export const salaryController = {
             department: employee.department,
             designation: employee.designation,
             grade: employee.grade,
+            aadharNumber: employee.aadharNumber,
+            panNumber: employee.panNumber,
+            bankName: employee.bankName,
             accountNumber: employee.accountNumber,
+            providentFundNumber: employee.providentFundNumber,
+            uan: employee.uan,
+            esiIp: employee.esiIp,
+            joiningDate: employee.joiningDate,
+            location: 'Pune',
             email: employee.email,
           },
           ...calculation,
@@ -171,9 +183,10 @@ export const salaryController = {
       if (!range) {
         return res.status(400).json({ success: false, message: 'Choose a valid date range within the employee employment period' });
       }
-      const data = await SalaryModel.getSalaryTrend({
+      const data = await SalaryModel.getEmployeeCompanySpend({
         employeeDbId: employee.id,
         ...range,
+        employee,
       });
       return res.status(200).json({ success: true, data, range: { startDate: range.startDate, endDate: range.endDate } });
     } catch (error) {
@@ -184,11 +197,12 @@ export const salaryController = {
 
   async getCompanySalaryTrend(req, res) {
     const range = getCompanySalaryTrendRange(req);
-    const { department } = req.query;
+    const { department, organization } = req.query;
     if (
       !range ||
       (department !== undefined &&
-        (typeof department !== 'string' || department.length > 100))
+        (typeof department !== 'string' || department.length > 100)) ||
+      (organization && !['WinRender Systems', 'Enviro Systems'].includes(organization))
     ) {
       return res.status(400).json({ success: false, message: 'Choose a valid date range and department' });
     }
@@ -197,6 +211,7 @@ export const salaryController = {
       const data = await SalaryModel.getCompanySalaryTrend({
         ...range,
         department: department || null,
+        organization: organization || null,
       });
       return res.status(200).json({
         success: true,
@@ -205,6 +220,7 @@ export const salaryController = {
           startDate: range.startDate,
           endDate: range.endDate,
           department: department || null,
+          organization: organization || null,
         },
       });
     } catch (error) {
@@ -240,7 +256,7 @@ export const salaryController = {
   },
 
   async generateMonthly(req, res) {
-    const { employee_id: employeeId } = req.body;
+    const { employee_id: employeeId, organization } = req.body;
     const period = parseSalaryPeriod(req.body.salaryMonth, req.body.salaryYear);
     if (!employeeId || !period) {
       return res.status(400).json({ success: false, message: 'Employee, month, and year are required' });
@@ -250,6 +266,12 @@ export const salaryController = {
       const employee = await EmployeeModel.getById(employeeId);
       if (!employee || employee.status !== 'Active') {
         return res.status(404).json({ success: false, message: 'Active employee not found' });
+      }
+      if (organization && employee.organization !== organization) {
+        return res.status(400).json({
+          success: false,
+          message: 'This employee belongs to a different organization',
+        });
       }
       if (toDateKey(employee.joiningDate) > getMonthEndDate(period.monthIndex, period.salaryYear)) {
         return res.status(400).json({ success: false, message: 'Employee had not joined during the selected month' });

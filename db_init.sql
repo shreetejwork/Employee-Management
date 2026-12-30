@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS employees (
   joiningDate DATE NOT NULL,
   employmentType VARCHAR(50) NOT NULL,
   status VARCHAR(20) DEFAULT 'Active',
+  organization VARCHAR(50) NOT NULL DEFAULT 'WinRender Systems',
   annualCtc DECIMAL(12,2) NULL DEFAULT NULL,
   medicalInsurance DECIMAL(12,2) NOT NULL DEFAULT 0.00,
   employerPfDeduction DECIMAL(12,2) NOT NULL DEFAULT 0.00,
@@ -56,6 +57,10 @@ CREATE TABLE IF NOT EXISTS employees (
   bankName VARCHAR(100) NOT NULL,
   accountNumber VARCHAR(50) NOT NULL,
   ifscCode VARCHAR(20) NOT NULL,
+  location VARCHAR(100),
+  providentFundNumber VARCHAR(50),
+  uan VARCHAR(50),
+  esiIp VARCHAR(50),
   emergencyContactName VARCHAR(100) NOT NULL,
   emergencyContactNumber VARCHAR(20) NOT NULL,
   photo LONGTEXT,
@@ -168,4 +173,17 @@ CREATE TABLE IF NOT EXISTS company_information (
   manufacturingUnit TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS holidays (
+  id VARCHAR(36) PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  holidayDate DATE NULL,
+  year INT NULL,
+  isPublished TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_holiday_name_date (name, holidayDate),
+  INDEX idx_holiday_date (holidayDate),
+  INDEX idx_holiday_published (isPublished)
 );

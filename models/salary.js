@@ -14,6 +14,44 @@ const dateKey = (value) => {
 };
 
 export const SalaryModel = {
+  async addAprilToDateTotals(slip) {
+    if (!slip) return slip;
+    const month = Number(slip.salaryMonth);
+    const year = Number(slip.salaryYear);
+    const [rows] = await pool.query(
+      `SELECT
+         SUM(basicPlusDA) AS basicPlusDA,
+         SUM(adjustedHra) AS adjustedHra,
+         SUM(fixedAllowance) AS fixedAllowance,
+         SUM(medicalAllowance) AS medicalAllowance,
+         SUM(conveyance) AS conveyance,
+         SUM(fba) AS fba,
+         SUM(miscEarnings) AS miscEarnings,
+         SUM(pf) AS pf,
+         SUM(esi) AS esi,
+         SUM(incomeTax) AS incomeTax,
+         SUM(professionalTax) AS professionalTax,
+         SUM(otherDeductions) AS otherDeductions,
+         SUM(COALESCE(monthlyBonus, 0) + bonus) AS bonus,
+         SUM(grossEarnings) AS grossEarnings,
+         SUM(totalDeductions) AS totalDeductions,
+         SUM(finalPay) AS finalPay
+       FROM salary_slips
+       WHERE employee_id = ?
+         AND salaryYear = ?
+         AND salaryMonth >= 3
+         AND salaryMonth <= ?`,
+      [slip.employee_id, year, month],
+    );
+    const totals = rows[0] || {};
+    return {
+      ...slip,
+      aprilToDate: Object.fromEntries(
+        Object.entries(totals).map(([key, value]) => [key, Number(value || 0)]),
+      ),
+    };
+  },
+
   async getHistory({ employeeDbId, publishedOnly = false } = {}) {
     if (publishedOnly && !employeeDbId) return [];
 
@@ -32,10 +70,11 @@ export const SalaryModel = {
     if (conditions.length) query += ` WHERE ${conditions.join(' AND ')}`;
     query += ' ORDER BY ss.generatedAt DESC';
     const [rows] = await pool.query(query, params);
-    return rows.map((r) => ({
+    const history = rows.map((r) => ({
       ...this.parseFields(r),
       salaryMonthName: MONTHS[r.salaryMonth],
     }));
+    return Promise.all(history.map((slip) => this.addAprilToDateTotals(slip)));
   },
 
   async getByPeriod(employeeDbId, month, year, { publishedOnly = false } = {}) {
@@ -47,10 +86,10 @@ export const SalaryModel = {
       [employeeDbId, month, year, publishedOnly ? 1 : 0],
     );
     if (!rows[0]) return null;
-    return {
+    return this.addAprilToDateTotals({
       ...this.parseFields(rows[0]),
       salaryMonthName: MONTHS[rows[0].salaryMonth],
-    };
+    });
   },
 
   async publishByPeriod(employeeDbId, month, year) {
@@ -79,10 +118,11 @@ export const SalaryModel = {
        WHERE ss.salaryMonth = ? AND ss.salaryYear = ?`,
       [month, year],
     );
-    return rows.map((row) => ({
+    const slips = rows.map((row) => ({
       ...this.parseFields(row),
       salaryMonthName: MONTHS[row.salaryMonth],
     }));
+    return Promise.all(slips.map((slip) => this.addAprilToDateTotals(slip)));
   },
 
   async getSalaryTrend({
@@ -124,6 +164,68 @@ export const SalaryModel = {
     }));
   },
 
+  async getEmployeeCompanySpend({
+    employee,
+    startYear,
+    startMonth,
+    endYear,
+    endMonth,
+  }) {
+    const [slipRows] = await pool.query(
+      `SELECT salaryMonth, salaryYear, finalPay
+       FROM salary_slips
+       WHERE employee_id = ?
+         AND (salaryYear > ? OR (salaryYear = ? AND salaryMonth >= ?))
+         AND (salaryYear < ? OR (salaryYear = ? AND salaryMonth <= ?))
+       ORDER BY salaryYear, salaryMonth`,
+      [
+        employee.id,
+        startYear, startYear, startMonth,
+        endYear, endYear, endMonth,
+      ],
+    );
+    const slipByMonth = new Map(slipRows.map((row) => [
+      `${row.salaryYear}-${row.salaryMonth}`,
+      Number(row.finalPay),
+    ]));
+    const result = [];
+    const joiningDate = dateKey(employee.joiningDate);
+    const joiningYear = Number(joiningDate.slice(0, 4));
+    const joiningMonth = Number(joiningDate.slice(5, 7)) - 1;
+    const isActive = employee.status === 'Active';
+    const monthlyMedical = isActive
+      ? Number(employee.medicalInsurance || 0) / 12
+      : 0;
+    const monthlyEmployerPf = isActive
+      ? Number(employee.employerPfDeduction || 0) / 12
+      : 0;
+    const monthlyOtherPerks = isActive
+      ? Number(employee.otherPerks || 0) / 12
+      : 0;
+
+    for (let year = startYear, month = startMonth;
+      year < endYear || (year === endYear && month <= endMonth);) {
+      const hasJoined = year > joiningYear || (year === joiningYear && month >= joiningMonth);
+      const finalPay = slipByMonth.get(`${year}-${month}`) ?? null;
+      result.push({
+        salaryMonth: month,
+        salaryMonthName: MONTHS[month],
+        salaryYear: year,
+        finalPay,
+        medicalInsuranceSpend: hasJoined ? Math.round(monthlyMedical * 100) / 100 : null,
+        employerPfDeductionSpend: hasJoined ? Math.round(monthlyEmployerPf * 100) / 100 : null,
+        otherPerksSpend: hasJoined ? Math.round(monthlyOtherPerks * 100) / 100 : null,
+        benefitEmployeeCount: hasJoined ? 1 : 0,
+      });
+      month += 1;
+      if (month > 11) {
+        year += 1;
+        month = 0;
+      }
+    }
+    return result;
+  },
+
   async getCompanySalaryTrend({
     startYear,
     startMonth,
@@ -131,6 +233,7 @@ export const SalaryModel = {
     endYear,
     endMonth,
     department,
+    organization,
   }) {
     const conditions = [
       '(ss.salaryYear > ? OR (ss.salaryYear = ? AND ss.salaryMonth >= ?))',
@@ -147,6 +250,10 @@ export const SalaryModel = {
     if (department) {
       conditions.push('emp.department = ?');
       params.push(department);
+    }
+    if (organization) {
+      conditions.push('emp.organization = ?');
+      params.push(organization);
     }
 
     const [rows] = await pool.query(
@@ -165,6 +272,10 @@ export const SalaryModel = {
     if (department) {
       employeeConditions.push('department = ?');
       employeeParams.push(department);
+    }
+    if (organization) {
+      employeeConditions.push('organization = ?');
+      employeeParams.push(organization);
     }
     const [employeeBenefitRows] = await pool.query(
       `SELECT YEAR(joiningDate) AS joiningYear, MONTH(joiningDate) - 1 AS joiningMonth,
@@ -260,7 +371,22 @@ export const SalaryModel = {
     const monthIndex = parseInt(month, 10);
     const yr = parseInt(year, 10);
 
-    const { totalDays, sundays, workingDays } = getMonthlyWorkCalendar(monthIndex, yr);
+    const [publishedHolidayRows] = await pool.query(
+      `SELECT DATE_FORMAT(holidayDate, '%Y-%m-%d') AS holidayDate
+       FROM holidays
+       WHERE year = ? AND isPublished = 1 AND holidayDate IS NOT NULL
+         AND MONTH(holidayDate) = ?`,
+      [yr, monthIndex + 1],
+    );
+    const publishedHolidayDates = new Set(
+      publishedHolidayRows.map((row) => row.holidayDate),
+    );
+
+    const { totalDays, sundays, workingDays } = getMonthlyWorkCalendar(
+      monthIndex,
+      yr,
+      publishedHolidayDates,
+    );
 
     // Fetch approved leaves overlapping with this month
     const query = `
@@ -274,7 +400,11 @@ export const SalaryModel = {
     const periodStart = joiningDate && dateKey(joiningDate) > monthStartStr
       ? dateKey(joiningDate)
       : monthStartStr;
-    const eligibleWorkingDays = countWorkingDays(periodStart, monthEndStr);
+    const eligibleWorkingDays = countWorkingDays(
+      periodStart,
+      monthEndStr,
+      publishedHolidayDates,
+    );
     
     const [leaves] = await pool.query(query, [employeeId, monthEndStr, periodStart]);
 
@@ -289,7 +419,11 @@ export const SalaryModel = {
       const leaveEnd = dateKey(leave.endDate);
       const overlapStart = leaveStart > periodStart ? leaveStart : periodStart;
       const overlapEnd = leaveEnd < monthEndStr ? leaveEnd : monthEndStr;
-      const overlapDays = countWorkingDays(overlapStart, overlapEnd);
+      const overlapDays = countWorkingDays(
+        overlapStart,
+        overlapEnd,
+        publishedHolidayDates,
+      );
       if (overlapDays > 0) {
         if (leave.leaveType === 'Casual') {
           casualLeave += overlapDays;
@@ -417,10 +551,11 @@ export const SalaryModel = {
       WHERE ss.id = ?
     `, [id]);
 
-    return {
+    const createdSlip = {
       ...this.parseFields(created[0]),
       salaryMonthName: MONTHS[parseInt(slipData.salaryMonth, 10)],
     };
+    return this.addAprilToDateTotals(createdSlip);
   },
 
   parseFields(ss) {

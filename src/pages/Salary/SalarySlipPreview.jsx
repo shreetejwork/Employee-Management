@@ -1,240 +1,281 @@
 import { useCompanyContext } from '../../context/CompanyContext';
-import { formatCurrencyDecimal, formatDays } from '../../utils/formatters';
+import { useEffect, useState } from 'react';
+import { employeeService } from '../../services/employeeService';
+import { formatCurrencyDecimal, formatDate } from '../../utils/formatters';
 import { amountToWords } from '../../utils/numberToWords';
 import CompanyLetterhead from '../../components/ui/CompanyLetterhead';
 
-const AttendanceRow = ({ leftLabel, leftValue, rightLabel, rightValue }) => (
-  <div
-    className="grid grid-cols-2 gap-4 text-xs border-b py-1"
-    style={{ borderBottomColor: 'rgba(229, 231, 235, 0.4)' }}
-  >
-    <p>
-      <span className="text-text-secondary">{leftLabel} :</span>{' '}
-      <span className="font-medium">{formatDays(leftValue)}</span>
-    </p>
-    <p>
-      <span className="text-text-secondary">{rightLabel} :</span>{' '}
-      <span className="font-medium">{formatDays(rightValue)}</span>
-    </p>
-  </div>
-);
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
 
-const AmountRow = ({ label, amount }) => (
-  <tr>
-    <td
-      className="py-1 border-b text-text-secondary text-xs"
-      style={{ borderBottomColor: 'rgba(229, 231, 235, 0.4)' }}
-    >
-      {label}
-    </td>
-    <td
-      className="py-1 border-b text-right font-medium text-xs"
-      style={{ borderBottomColor: 'rgba(229, 231, 235, 0.4)' }}
-    >
-      {formatCurrencyDecimal(amount)}
-    </td>
-  </tr>
-);
-
-const SalarySlipPreview = ({ slip, employee }) => {
+const SalarySlipPreview = ({ slip, employee: employeeProp }) => {
   const { companyInfo } = useCompanyContext();
+  const [fullEmployee, setFullEmployee] = useState(employeeProp || null);
 
-  if (!slip || !employee) return null;
+  useEffect(() => {
+    setFullEmployee(employeeProp || null);
+    if (!employeeProp?.id) return;
 
-  const earnings = [
-    { label: 'Basic + DA', amount: slip.basicPlusDA },
-    { label: 'H.R.A.', amount: slip.adjustedHra },
-    { label: 'Fixed Allowance', amount: slip.fixedAllowance },
-    { label: 'Medical', amount: slip.medicalAllowance },
-    { label: 'F.B.A.', amount: slip.fba },
-    { label: 'Misc. Earnings', amount: slip.miscEarnings },
-    { label: 'Conveyance', amount: slip.conveyance },
+    let active = true;
+    employeeService.getEmployee(employeeProp.id)
+      .then((details) => {
+        if (active && details) setFullEmployee({ ...employeeProp, ...details });
+      })
+      .catch(() => {});
+
+    return () => { active = false; };
+  }, [employeeProp]);
+
+  if (!slip || !fullEmployee) return null;
+
+  const currentMonthName = MONTH_NAMES[Number(slip.salaryMonth)] || slip.salaryMonthName || '';
+  const cumulative = slip.aprilToDate || {};
+  const payableDays = Number(slip.workingDays || slip.eligibleWorkingDays || 0);
+  const paidDays = Number(slip.presentDays || 0);
+  const finalPay = Number(slip.finalPay ?? slip.netSalary ?? 0);
+
+  const earningRows = [
+    ['Basic + DA', slip.basicPlusDA, cumulative.basicPlusDA],
+    ['House Rent Allowance', slip.adjustedHra, cumulative.adjustedHra],
+    ['Fixed Allowance', slip.fixedAllowance, cumulative.fixedAllowance],
+    ['Medical Allowance', slip.medicalAllowance, cumulative.medicalAllowance],
+    ['Conveyance', slip.conveyance, cumulative.conveyance],
+    ['Special Allowance', slip.fba, cumulative.fba],
+    ['Bonus (Statutory)', Number(slip.monthlyBonus || slip.bonus || 0), Number(cumulative.bonus || slip.monthlyBonus || slip.bonus || 0)],
+  ];
+  const deductionRows = [
+    ['Provident Fund', slip.pf, cumulative.pf],
+    ['Profession Tax', slip.professionalTax, cumulative.professionalTax],
+    ['Income Tax', slip.incomeTax, cumulative.incomeTax],
+    ['Labour Welfare Fund', 0, 0],
   ];
 
-  const deductions = [
-    { label: 'Provident Fund', amount: slip.pf },
-    { label: 'E.S.I.', amount: slip.esi },
-    { label: 'Loan', amount: slip.loan },
-    { label: 'Professional Tax', amount: slip.professionalTax },
-    { label: 'Income Tax', amount: slip.incomeTax },
+  const currentEarnings = earningRows.reduce((sum, [, amount]) => sum + Number(amount || 0), 0);
+  const currentDeductions = deductionRows.reduce((sum, [, amount]) => sum + Number(amount || 0), 0);
+  const aprilEarnings = earningRows.reduce((sum, [, , amount]) => sum + Number(amount || 0), 0);
+  const aprilDeductions = deductionRows.reduce((sum, [, , amount]) => sum + Number(amount || 0), 0);
+
+  const personalDetails = [
+    ['Employee Name', fullEmployee.fullName],
+    ['Employee Code', fullEmployee.employeeId],
+    ['Designation', fullEmployee.designation],
+    ['Department', fullEmployee.department],
+    ['Aadhar No.', fullEmployee.aadharNumber || fullEmployee.aadhaarNumber],
+  ];
+  const accountDetails = [
+    ['Bank Name', fullEmployee.bankName],
+    ['Bank Account No', fullEmployee.accountNumber],
+    ['Provident Fund No', fullEmployee.providentFundNumber],
+    ['UAN', fullEmployee.uan],
+    ['PAN', fullEmployee.panNumber],
+  ];
+  const otherDetails = [
+    ['Payable Days', payableDays],
+    ['Paid Days', paidDays],
+    ['Paid Days - Arrear', '-'],
+    ['Joining Date', formatDate(fullEmployee.joiningDate)],
+    ['Location', 'Pune'],
+    ['Grade', fullEmployee.grade],
+    ['ESIC IP', fullEmployee.esiIp],
   ];
 
   return (
     <div
       id="salary-slip-print"
-      className="bg-white border border-border rounded-xl p-8 mx-auto text-text"
-      style={{ width: '794px', maxWidth: '100%' }}
+      className="bg-white mx-auto text-text"
+      style={{ width: '794px', minHeight: '1122px', padding: '28px 32px' }}
     >
-      <CompanyLetterhead />
+      <CompanyLetterhead compact black />
 
-      <div className="flex items-start justify-between mb-4 pb-3 border-b border-border">
-        <p className="text-sm font-semibold text-primary tracking-wide">SALARY SLIP</p>
-        <div className="text-right text-xs text-text-secondary space-y-0.5">
-          <p>
-            {slip.salaryMonthName} {slip.salaryYear}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4 mb-4 text-xs">
-        <div className="space-y-0.5">
-          <p>
-            <span className="text-text-secondary">Employee ID:</span>{' '}
-            <span className="font-medium">{employee.employeeId}</span>
-          </p>
-          <p>
-            <span className="text-text-secondary">Name:</span>{' '}
-            <span className="font-medium">{employee.fullName}</span>
-          </p>
-          <p>
-            <span className="text-text-secondary">Department:</span> {employee.department}
-          </p>
-        </div>
-        <div className="space-y-0.5">
-          <p>
-            <span className="text-text-secondary">Designation:</span> {employee.designation}
-          </p>
-          <p>
-            <span className="text-text-secondary">Grade:</span> {employee.grade}
-          </p>
-          <p>
-            <span className="text-text-secondary">Bank A/C:</span> {employee.accountNumber || '-'}
-          </p>
-        </div>
-      </div>
+      <p
+        className="text-center font-bold"
+        style={{ color: '#000000', border: '1.5px solid #000000', borderBottom: 0, padding: '7px', fontSize: '15px' }}
+      >
+        Payslip for the Month of {currentMonthName} {slip.salaryYear}
+      </p>
 
       <div
-        className="mb-5 p-3 border border-border rounded-lg"
-        style={{ backgroundColor: 'rgba(248, 249, 250, 0.3)' }}
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 1fr)',
+          border: '1.5px solid #000000',
+          fontSize: '11px',
+        }}
       >
-        <AttendanceRow
-          leftLabel="WORKING DAYS"
-          leftValue={slip.workingDays}
-          rightLabel="CASUAL LEAVE"
-          rightValue={slip.casualLeave}
-        />
-        <AttendanceRow
-          leftLabel="PRESENT DAYS"
-          leftValue={slip.presentDays}
-          rightLabel="EARNED LEAVE"
-          rightValue={slip.earnedLeave}
-        />
-        <AttendanceRow
-          leftLabel="SUNDAYS"
-          leftValue={slip.sundays}
-          rightLabel="SICK LEAVE"
-          rightValue={slip.sickLeave}
-        />
-        <AttendanceRow
-          leftLabel="OVER TIME"
-          leftValue={slip.overtimeHours}
-          rightLabel="C/OFF TAKEN"
-          rightValue={slip.cOffTaken}
-        />
-        <AttendanceRow
-          leftLabel="BALANCE CL"
-          leftValue={slip.balanceCL}
-          rightLabel="BALANCE SL"
-          rightValue={slip.balanceSL}
-        />
-        <AttendanceRow
-          leftLabel="BALANCE EL"
-          leftValue={slip.balanceEL}
-          rightLabel="BALANCE C/OFF"
-          rightValue={slip.balanceCOff}
-        />
-        <p className="text-xs pt-2 font-medium">
-          <span className="text-text-secondary">Cumulative Present Days :</span>{' '}
-          {slip.cumulativePresentDays ?? 0}
-        </p>
-        <p className="text-xs pt-2 text-text-secondary">
-          Unpaid leave: {formatDays(slip.unpaidLeave)} working days. Sundays and national holidays are excluded from working days.
-        </p>
-        {Number(slip.leaveDeduction) > 0 && (
-          <p className="text-xs pt-2 font-medium">
-            <span className="text-text-secondary">Unpaid leave salary reduction (included in earnings):</span>{' '}
-            {formatCurrencyDecimal(slip.leaveDeduction)}
-          </p>
-        )}
+        {[
+          personalDetails,
+          accountDetails,
+          otherDetails,
+        ].map((rows, panelIndex) => (
+          <div
+            key={panelIndex}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '118px 1fr',
+              gridAutoRows: 'auto',
+              borderLeft: panelIndex > 0 ? '1px solid #000000' : 0,
+            }}
+          >
+            {rows.map(([label, value]) => (
+              <div key={label} style={{ display: 'contents' }}>
+                <div
+                  style={{
+                    borderBottom: '1px solid #E5E7EB',
+                    borderRight: '1px solid #E5E7EB',
+                    padding: '4px 6px',
+                    color: '#1F2937',
+                    fontWeight: 600,
+                  }}
+                >
+                  {label}
+                </div>
+                <div
+                  style={{
+                    borderBottom: '1px solid #E5E7EB',
+                    padding: '4px 6px',
+                    color: '#374151',
+                  }}
+                >
+                  {value || '-'}
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-6 mb-5">
-        <div>
-          <div className="flex justify-between text-xs font-semibold text-primary mb-2 pb-1 border-b border-border">
-            <span>Earnings</span>
-            <span>Amount INR.</span>
-          </div>
-          <table className="w-full">
-            <tbody>
-              {earnings.map((item) => (
-                <AmountRow key={item.label} label={item.label} amount={item.amount} />
-              ))}
-              <tr className="font-semibold border-t border-border">
-                <td className="py-2 text-primary text-xs">Total Gross Earnings</td>
-                <td className="py-2 text-right text-primary text-xs">
-                  {formatCurrencyDecimal(slip.grossEarnings)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div>
-          <div className="flex justify-between text-xs font-semibold text-primary mb-2 pb-1 border-b border-border">
-            <span>Deductions</span>
-            <span>Amount INR.</span>
-          </div>
-          <table className="w-full">
-            <tbody>
-              {deductions.map((item) => (
-                <AmountRow key={item.label} label={item.label} amount={item.amount} />
-              ))}
-              <tr className="font-semibold border-t border-border">
-                <td className="py-2 text-danger text-xs">Total Deductions</td>
-                <td className="py-2 text-right text-danger text-xs">
-                  {formatCurrencyDecimal(slip.totalDeductions)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div className="border border-border rounded-lg p-4 space-y-2 mb-6">
-        <div className="flex justify-between text-sm">
-          <span className="text-text-secondary">Net Salary</span>
-          <span className="font-semibold">{formatCurrencyDecimal(slip.netSalary)}</span>
-        </div>
-        {Number(slip.monthlyBonus) > 0 && (
-          <div className="flex justify-between text-sm">
-            <span className="text-text-secondary">Bonus</span>
-            <span className="font-semibold">{formatCurrencyDecimal(slip.monthlyBonus)}</span>
-          </div>
-        )}
-        <div className="flex justify-between items-center border-t border-border pt-3">
-          <span className="text-primary font-semibold">Final Pay</span>
-          <span className="text-xl font-bold text-primary">
-            {formatCurrencyDecimal(slip.finalPay ?? slip.netSalary)}
-          </span>
-        </div>
-        <p
-          className="text-xs font-medium pt-2 border-t"
-          style={{ borderTopColor: 'rgba(229, 231, 235, 0.5)' }}
+      <div style={{ border: '1.5px solid #000000', borderTop: 0, fontSize: '11px' }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr 1fr 1fr',
+            textAlign: 'center',
+            borderBottom: '1px solid #000000',
+          }}
         >
-          <span className="text-text-secondary">RUPEES:</span>{' '}
-          {amountToWords(slip.finalPay ?? slip.netSalary)}
-        </p>
-      </div>
-
-      <div className="flex justify-between items-end pt-4 border-t border-border">
-        <p className="text-xs text-text-secondary">This is a computer-generated salary slip.</p>
-        <div className="text-center">
-          <div className="h-14" />
-          <div className="w-44 border-t border-border pt-2">
-            <p className="text-xs font-medium text-text-secondary">Authorized Signature</p>
-            <p className="text-[10px] text-text-secondary mt-1">{companyInfo.name}</p>
+          <div style={{ borderRight: '1px solid #000000', padding: '4px' }}>Attendance</div>
+          <div style={{ borderRight: '1px solid #000000', padding: '4px' }}>
+            Working Days: <strong>{slip.workingDays || 0}</strong>
+          </div>
+          <div style={{ borderRight: '1px solid #000000', padding: '4px' }}>
+            Sundays: <strong>{slip.sundays || 0}</strong>
+          </div>
+          <div style={{ padding: '4px' }}>
+            Present: <strong>{paidDays}</strong>
           </div>
         </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            textAlign: 'center',
+          }}
+        >
+          {[
+            ['Casual Leave', slip.casualLeave, slip.balanceCL],
+            ['Sick Leave', slip.sickLeave, slip.balanceSL],
+            ['Earned Leave', slip.earnedLeave, slip.balanceEL],
+            ['C/OFF Taken', slip.cOffTaken, slip.balanceCOff],
+          ].map(([label, taken, balance]) => (
+            <div key={label} style={{ borderRight: '1px solid #E5E7EB', padding: '4px' }}>
+              {label}: <strong>{taken || 0}</strong>{' '}
+              <span style={{ color: '#6B7280' }}>Bal. {balance || 0}</span>
+            </div>
+          ))}
+        </div>
       </div>
+
+      <table
+        style={{
+          width: '100%',
+          marginTop: '10px',
+          borderCollapse: 'collapse',
+          border: '1.5px solid #000000',
+          tableLayout: 'fixed',
+          fontSize: '11px',
+        }}
+      >
+        <thead>
+          <tr style={{ borderBottom: '1px solid #000000', textAlign: 'center', color: '#000000' }}>
+            <th
+              rowSpan={2}
+              style={{
+                width: '28%',
+                padding: '8px 6px',
+                textAlign: 'left',
+                borderRight: '1px solid #000000',
+                verticalAlign: 'middle',
+              }}
+            >
+              Head
+            </th>
+            <th
+              colSpan={2}
+              style={{
+                width: '36%',
+                padding: '5px',
+                borderRight: '1.5px solid #000000',
+                backgroundColor: '#FFFFFF',
+              }}
+            >
+              Current Month
+            </th>
+            <th colSpan={2} style={{ width: '36%', padding: '5px' }}>
+              April To Date
+            </th>
+          </tr>
+          <tr style={{ borderBottom: '1.5px solid #000000', textAlign: 'center', color: '#000000' }}>
+            <th style={{ width: '18%', padding: '5px', borderRight: '1px solid #E5E7EB' }}>Earning</th>
+            <th style={{ width: '18%', padding: '5px', borderRight: '1.5px solid #000000' }}>Deduction</th>
+            <th style={{ width: '18%', padding: '5px', borderRight: '1px solid #E5E7EB', backgroundColor: '#FFFFFF' }}>Earning</th>
+            <th style={{ width: '18%', padding: '5px' }}>Deduction</th>
+          </tr>
+        </thead>
+        <tbody>
+          {earningRows.map(([label, current, cumulativeAmount]) => (
+            <tr key={`earning-${label}`} style={{ borderBottom: '1px solid #E5E7EB' }}>
+              <td style={{ padding: '5px 6px', fontWeight: 600, borderRight: '1px solid #000000' }}>{label}</td>
+              <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1px solid #E5E7EB' }}>{formatCurrencyDecimal(current)}</td>
+              <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1.5px solid #000000' }}>0.00</td>
+              <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1px solid #E5E7EB', backgroundColor: '#FFFFFF' }}>{formatCurrencyDecimal(cumulativeAmount)}</td>
+              <td style={{ padding: '5px 6px', textAlign: 'right', backgroundColor: '#FFFFFF' }}>0.00</td>
+            </tr>
+          ))}
+          {deductionRows.map(([label, current, cumulativeAmount]) => (
+            <tr key={`deduction-${label}`} style={{ borderBottom: '1px solid #E5E7EB' }}>
+              <td style={{ padding: '5px 6px', fontWeight: 600, borderRight: '1px solid #000000' }}>{label}</td>
+              <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1px solid #E5E7EB' }}>0.00</td>
+              <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1.5px solid #000000' }}>{formatCurrencyDecimal(current)}</td>
+              <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1px solid #E5E7EB', backgroundColor: '#FFFFFF' }}>0.00</td>
+              <td style={{ padding: '5px 6px', textAlign: 'right', backgroundColor: '#FFFFFF' }}>{formatCurrencyDecimal(cumulativeAmount)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr style={{ borderTop: '1.5px solid #000000', fontWeight: 700 }}>
+            <td style={{ padding: '7px 6px', borderRight: '1px solid #000000' }}>Total</td>
+            <td style={{ padding: '7px 6px', textAlign: 'right', borderRight: '1px solid #E5E7EB' }}>{formatCurrencyDecimal(currentEarnings)}</td>
+            <td style={{ padding: '7px 6px', textAlign: 'right', borderRight: '1.5px solid #000000' }}>{formatCurrencyDecimal(currentDeductions)}</td>
+            <td style={{ padding: '7px 6px', textAlign: 'right', borderRight: '1px solid #E5E7EB', backgroundColor: '#FFFFFF' }}>{formatCurrencyDecimal(aprilEarnings)}</td>
+            <td style={{ padding: '7px 6px', textAlign: 'right', backgroundColor: '#FFFFFF' }}>{formatCurrencyDecimal(aprilDeductions)}</td>
+          </tr>
+          <tr>
+            <td colSpan={5} style={{ padding: '7px 6px', borderTop: '1px solid #000000', fontWeight: 700 }}>
+              Net Salary : {formatCurrencyDecimal(finalPay)} (Rs. {amountToWords(finalPay)})
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <p
+        className="text-center"
+        style={{ marginTop: '16px', border: '1px solid #000000', padding: '7px', fontSize: '10px', color: '#6B7280' }}
+      >
+        This is a computer generated statement and does not require any signature or stamp.
+      </p>
+      <p style={{ display: 'none' }}>{companyInfo.name}</p>
     </div>
   );
 };

@@ -127,7 +127,11 @@ const EmployeeProfile = () => {
       </div>
 
       {activeSection === 'salary' ? (
-        <SalaryTrendChart employeeId={employee.id} joiningDate={employee.joiningDate} />
+        <SalaryTrendChart
+          employeeId={employee.id}
+          joiningDate={employee.joiningDate}
+          adminIndividualView
+        />
       ) : (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card title="Personal Information">

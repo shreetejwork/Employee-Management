@@ -51,6 +51,11 @@ const QuickEmployeeForm = ({ onCancel }) => {
       grade: '',
       employmentType: '',
       status: 'Active',
+      organization: 'WinRender Systems',
+      location: '',
+      providentFundNumber: '',
+      uan: '',
+      esiIp: '',
       joiningDate: '',
       annualCtc: '',
       medicalInsurance: 0,
@@ -172,6 +177,31 @@ const QuickEmployeeForm = ({ onCancel }) => {
       </Card>
 
       <Card title="Salary Details">
+        <div className="mb-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Input label="Location" {...register('location')} />
+          <Input label="Provident Fund No." {...register('providentFundNumber')} />
+          <Input label="UAN" {...register('uan')} />
+          <Input label="ESIC IP" {...register('esiIp')} />
+        </div>
+        <fieldset className="mb-4">
+          <legend className="mb-2 text-sm font-medium text-primary">Organization</legend>
+          <div className="flex flex-wrap gap-6">
+            {['WinRender Systems', 'Enviro Systems'].map((organization) => (
+              <label key={organization} className="flex items-center gap-2 text-sm text-text">
+                <input
+                  type="radio"
+                  value={organization}
+                  className="accent-primary"
+                  {...register('organization', { required: 'Organization is required' })}
+                />
+                {organization}
+              </label>
+            ))}
+          </div>
+          {errors.organization && (
+            <p className="mt-1 text-xs text-danger">{errors.organization.message}</p>
+          )}
+        </fieldset>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <Input
             label="Annual CTC (₹)"
@@ -280,7 +310,7 @@ const FullEmployeeForm = ({ editData = null, onCancel }) => {
   } = useForm({
     defaultValues: editData || {
       gender: '', bloodGroup: '', department: '', designation: '', grade: '',
-      employmentType: '', status: 'Active', country: 'India',
+      employmentType: '', status: 'Active', organization: 'WinRender Systems', country: 'India',
       basicPay: '', hra: '', da: '', medicalAllowance: '', fixedAllowance: '', conveyance: '', fba: '', otherAllowances: '',
     },
   });
@@ -392,6 +422,25 @@ const FullEmployeeForm = ({ editData = null, onCancel }) => {
       </Card>
 
       <Card title="Salary Information">
+        <fieldset className="mb-4">
+          <legend className="mb-2 text-sm font-medium text-primary">Organization</legend>
+          <div className="flex flex-wrap gap-6">
+            {['WinRender Systems', 'Enviro Systems'].map((organization) => (
+              <label key={organization} className="flex items-center gap-2 text-sm text-text">
+                <input
+                  type="radio"
+                  value={organization}
+                  className="accent-primary"
+                  {...register('organization', { required: 'Organization is required' })}
+                />
+                {organization}
+              </label>
+            ))}
+          </div>
+          {errors.organization && (
+            <p className="mt-1 text-xs text-danger">{errors.organization.message}</p>
+          )}
+        </fieldset>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <Input label="Basic Pay" type="number" required error={errors.basicPay?.message} {...register('basicPay', { required: 'Basic pay is required', min: { value: 1, message: 'Must be greater than 0' } })} />
           <Input label="Dearness Allowance (DA)" type="number" {...register('da')} />
@@ -411,6 +460,10 @@ const FullEmployeeForm = ({ editData = null, onCancel }) => {
           <Input label="Bank Name" required error={errors.bankName?.message} {...register('bankName', { required: 'Bank name is required' })} />
           <Input label="Account Number" required error={errors.accountNumber?.message} {...register('accountNumber', { required: 'Account number is required' })} />
           <Input label="IFSC Code" required error={errors.ifscCode?.message} {...register('ifscCode', { required: 'IFSC is required', validate: (v) => validateIFSC(v) || 'Enter valid IFSC code' })} />
+          <Input label="Location" {...register('location')} />
+          <Input label="Provident Fund No." {...register('providentFundNumber')} />
+          <Input label="UAN" {...register('uan')} />
+          <Input label="ESIC IP" {...register('esiIp')} />
         </div>
       </Card>
 

@@ -27,6 +27,7 @@ const menuItems = [
   { path: ROUTES.EMPLOYEE_SALARY_TREND, label: "Salary Report", icon: IoBarChartOutline, employeeOnly: true },
   { path: ROUTES.MONTHLY_SALARY, label: "Monthly Salary", icon: IoCashOutline, adminOnly: true },
   { path: ROUTES.LEAVES, label: "Leaves", icon: IoCalendarOutline },
+  { path: ROUTES.HOLIDAYS, label: "Holidays", icon: IoCalendarOutline },
   { path: ROUTES.REPORTS, label: "Reports", icon: IoBarChartOutline, adminOnly: true },
   { path: ROUTES.SETTINGS, label: "Settings", icon: IoSettingsOutline, adminOnly: true },
   { path: "/profile", label: "My Profile", icon: IoPersonCircleOutline, employeeOnly: true },
@@ -39,6 +40,7 @@ const adminMenuOrder = [
   ROUTES.MONTHLY_SALARY,
   ROUTES.SALARY,
   ROUTES.REPORTS,
+  ROUTES.HOLIDAYS,
   ROUTES.SETTINGS,
 ];
 

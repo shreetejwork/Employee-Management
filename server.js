@@ -15,6 +15,7 @@ import leaveRoutes from "./routes/leaves.js";
 import salaryRoutes from "./routes/salaries.js";
 import companyRoutes from "./routes/company.js";
 import dashboardRoutes from "./routes/dashboard.js";
+import holidayRoutes from "./routes/holidays.js";
 
 /* -------------------------
    ENV CHECK
@@ -79,7 +80,8 @@ app.use("/api", (req, res, next) => {
 
   return res.status(503).json({
     success: false,
-    message: "The database is unavailable. Check the MySQL connection settings and try again.",
+    message:
+      "The database is unavailable. Check the MySQL connection settings and try again.",
   });
 });
 
@@ -89,6 +91,7 @@ app.use("/api/leaves", leaveRoutes);
 app.use("/api/salaries", salaryRoutes);
 app.use("/api/company", companyRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/holidays", holidayRoutes);
 
 /* -------------------------
    FRONTEND (FIXED STATIC HANDLING)

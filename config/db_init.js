@@ -196,6 +196,27 @@ export const initializeDatabase = async () => {
         );
       }
     }
+    const employeeStatutoryColumns = [
+      ["location", "VARCHAR(100) NULL"],
+      ["providentFundNumber", "VARCHAR(50) NULL"],
+      ["uan", "VARCHAR(50) NULL"],
+      ["esiIp", "VARCHAR(50) NULL"],
+    ];
+    for (const [column, definition] of employeeStatutoryColumns) {
+      if (!existingEmployeeColumns.has(column)) {
+        await connection.query(
+          `ALTER TABLE employees ADD COLUMN ${column} ${definition}`,
+        );
+      }
+    }
+    if (!existingEmployeeColumns.has("organization")) {
+      await connection.query(
+        "ALTER TABLE employees ADD COLUMN organization VARCHAR(50) NOT NULL DEFAULT 'WinRender Systems'",
+      );
+    }
+    await connection.query(
+      "UPDATE employees SET organization = 'WinRender Systems' WHERE organization IS NULL OR organization = ''",
+    );
     if (
       employeeColumns.some(
         ({ COLUMN_NAME, IS_NULLABLE }) =>
@@ -227,6 +248,19 @@ export const initializeDatabase = async () => {
         "ALTER TABLE salary_slips ADD COLUMN monthlyBonus DECIMAL(12,2) NULL DEFAULT NULL",
       );
     }
+
+    const [holidayColumns] = await connection.query(
+      "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'holidays'",
+    );
+    if (!holidayColumns.some(({ COLUMN_NAME }) => COLUMN_NAME === "year")) {
+      await connection.query("ALTER TABLE holidays ADD COLUMN year INT NULL");
+    }
+    await connection.query(
+      "ALTER TABLE holidays MODIFY holidayDate DATE NULL",
+    );
+    await connection.query(
+      "UPDATE holidays SET year = YEAR(holidayDate) WHERE year IS NULL AND holidayDate IS NOT NULL",
+    );
 
     console.log("✅ Database schema verified");
     await connection.beginTransaction();
@@ -298,6 +332,27 @@ export const initializeDatabase = async () => {
       );
 
       console.log("✅ Default company information created");
+    }
+
+    const defaultHolidays = [
+      ['Republic Day', '2026-01-26'],
+      ['Dhulivandan (Holi)', '2026-03-04'],
+      ['Gudi Padwa', '2026-03-19'],
+      ['Maharashtra Day', '2026-05-01'],
+      ['Independence Day', '2026-08-15'],
+      ['Ganesh Chaturthi', '2026-09-14'],
+      ['Anant Chaturdashi', '2026-10-02'],
+      ['Vijaya-Dashmi (Dushera)', '2026-10-20'],
+      ['Diwali', '2026-11-08'],
+      ['Diwali', '2026-11-09'],
+      ['Diwali', '2026-11-10'],
+      ['Diwali', '2026-11-11'],
+    ];
+    for (const [name, holidayDate] of defaultHolidays) {
+      await connection.query(
+        'INSERT IGNORE INTO holidays (id, name, holidayDate, year) VALUES (?, ?, ?, ?)',
+        [randomUUID(), name, holidayDate, Number(holidayDate.slice(0, 4))],
+      );
     }
 
     await connection.commit();

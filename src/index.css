@@ -71,12 +71,12 @@ body {
     position: absolute;
     left: 0;
     top: 0;
-    width: 190mm;
-    max-width: 190mm;
+    width: 794px;
+    max-width: 794px;
+    min-height: 1122px;
     border: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
-    padding: 0 !important;
     margin: 0 !important;
     background: #ffffff !important;
     color: #1f2937 !important;

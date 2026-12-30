@@ -99,6 +99,22 @@ even when the host omits development dependencies.
    A JSON response with `"status":"ok"` confirms the server started; check the
    Hostinger application log if startup fails.
 
+### Troubleshooting MySQL access denied
+
+`ER_ACCESS_DENIED_ERROR` means MySQL rejected the login, often because the
+username/password or allowed connection host is wrong. `ER_DBACCESS_DENIED_ERROR`
+means the database account lacks access to the selected database. In hPanel,
+verify that `DB_HOST` is the database hostname provided for the application
+(not `localhost` unless hPanel explicitly specifies it), and that `DB_NAME`,
+`DB_USER`, and `DB_PASSWORD` exactly match the existing database and user.
+Assign that user to the database with the required privileges. `DB_PORT=3306`
+is only the MySQL port; it is not a hostname or the Express server port.
+
+Save the corrected values in the Node.js application's environment settings
+and restart/redeploy the application so the process reloads them. Do not put
+credentials in source control or paste them into support logs. Check `/health`
+again; it should report `"status":"ok"` once schema initialization succeeds.
+
 The backend also initializes the schema on startup. Importing
 [`db_init.sql`](./db_init.sql) beforehand makes the schema visible and ready
 to verify in phpMyAdmin; the SQL file does not create or select a database.

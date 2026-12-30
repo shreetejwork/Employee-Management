@@ -1,5 +1,6 @@
 import { LeaveModel } from '../models/leave.js';
 import { countWorkingDays } from '../utils/payroll.js';
+import pool from '../config/db.js';
 
 export const leaveController = {
   async getAll(req, res) {
@@ -36,7 +37,25 @@ export const leaveController = {
     const leaveData = { ...req.body };
     leaveData.employee_id = req.user.employee_id;
     leaveData.status = 'Pending';
-    leaveData.days = countWorkingDays(leaveData.startDate, leaveData.endDate);
+    let publishedHolidayRows = [];
+    try {
+      [publishedHolidayRows] = await pool.query(
+        `SELECT DATE_FORMAT(holidayDate, '%Y-%m-%d') AS holidayDate
+         FROM holidays
+         WHERE isPublished = 1
+           AND holidayDate IS NOT NULL
+           AND holidayDate BETWEEN ? AND ?`,
+        [leaveData.startDate, leaveData.endDate],
+      );
+    } catch (error) {
+      console.error('Error fetching published holidays for leave calculation:', error);
+      return res.status(500).json({ success: false, message: 'Failed to calculate leave days' });
+    }
+    leaveData.days = countWorkingDays(
+      leaveData.startDate,
+      leaveData.endDate,
+      new Set(publishedHolidayRows.map((row) => row.holidayDate)),
+    );
     
     if (
       !leaveData.employee_id ||

@@ -15,6 +15,7 @@ import ReportsPage from './pages/Reports/ReportsPage';
 import SettingsPage from './pages/Settings/SettingsPage';
 import CompleteProfile from './pages/Login/CompleteProfile';
 import ChangePassword from './pages/Login/ChangePassword';
+import HolidaysPage from './pages/Holidays/HolidaysPage';
 import { useAuthContext } from './context/AuthContext';
 import { ROUTES } from './constants/routes';
 
@@ -48,6 +49,7 @@ function App() {
             <Route path="salary-trend" element={<EmployeeSalaryTrendPage />} />
             <Route path="monthly-salary" element={<MonthlySalary />} />
             <Route path="leaves/*" element={<LeavesPage />} />
+            <Route path="holidays" element={<HolidaysPage />} />
             <Route path="reports/*" element={<ReportsPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>

@@ -16,6 +16,7 @@ export const ROUTES = {
   LEAVES_ADD: '/leaves/add',
   LEAVES_REQUESTS: '/leaves/requests',
   LEAVES_HISTORY: '/leaves/history',
+  HOLIDAYS: '/holidays',
   REPORTS: '/reports',
   REPORTS_EMPLOYEE: '/reports/employees',
   REPORTS_SALARY: '/reports/salary',

@@ -19,15 +19,29 @@ const EmployeeDashboard = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    Promise.all([
+    Promise.allSettled([
       authService.getProfile(),
       leaveService.getLeaves(),
       salaryService.getSalaryHistory(),
     ])
-      .then(([profile, leaves, slips]) => {
-        setEmployee(profile);
-        setPendingLeaves(leaves.filter((leave) => leave.status === 'Pending').length);
-        setSalaryCount(slips.length);
+      .then(([profileResult, leavesResult, salaryResult]) => {
+        if (profileResult.status === 'rejected') {
+          throw profileResult.reason;
+        }
+
+        setEmployee(profileResult.value);
+        if (leavesResult.status === 'fulfilled') {
+          setPendingLeaves(leavesResult.value.filter((leave) => leave.status === 'Pending').length);
+        }
+        if (salaryResult.status === 'fulfilled') {
+          setSalaryCount(salaryResult.value.length);
+        }
+        if (leavesResult.status === 'rejected' || salaryResult.status === 'rejected') {
+          const secondaryError = leavesResult.status === 'rejected'
+            ? leavesResult.reason
+            : salaryResult.reason;
+          addToast(secondaryError.message || 'Could not load all dashboard details', 'error');
+        }
       })
       .catch((error) => addToast(error.message || 'Could not load your dashboard', 'error'))
       .finally(() => setLoading(false));

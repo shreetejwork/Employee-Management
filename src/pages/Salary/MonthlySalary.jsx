@@ -30,6 +30,7 @@ const MonthlySalary = () => {
   const { addToast } = useToastContext();
   const [month, setMonth] = useState(previousMonth.getMonth());
   const [year, setYear] = useState(previousMonth.getFullYear());
+  const [organization, setOrganization] = useState('WinRender Systems');
   const [payroll, setPayroll] = useState([]);
   const [loading, setLoading] = useState(true);
   const [generatingId, setGeneratingId] = useState(null);
@@ -42,7 +43,7 @@ const MonthlySalary = () => {
     if (user?.role !== 'admin') return undefined;
     let active = true;
     setLoading(true);
-    salaryService.getMonthlyPayroll(month, year)
+    salaryService.getMonthlyPayroll(month, year, organization)
       .then((data) => {
         if (active) setPayroll(data);
       })
@@ -56,7 +57,7 @@ const MonthlySalary = () => {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [addToast, month, user?.role, year]);
+  }, [addToast, month, organization, user?.role, year]);
 
   useEffect(() => {
     setBonusEmployee(null);
@@ -72,7 +73,7 @@ const MonthlySalary = () => {
   const handleGenerate = async (row) => {
     setGeneratingId(row.id);
     try {
-      const slip = await salaryService.generateMonthlySalarySlip(row.id, month, year);
+      const slip = await salaryService.generateMonthlySalarySlip(row.id, month, year, organization);
       setPayroll((current) => current.map((item) =>
         item.id === row.id ? { ...item, slip } : item,
       ));
@@ -219,7 +220,16 @@ const MonthlySalary = () => {
       </div>
 
       <Card title="Salary Period">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl">
+          <Select
+            label="Organization"
+            value={organization}
+            options={[
+              { value: 'WinRender Systems', label: 'WinRender Systems' },
+              { value: 'Enviro Systems', label: 'Enviro Systems' },
+            ]}
+            onChange={(event) => setOrganization(event.target.value)}
+          />
           <Select
             label="Month"
             value={month}
