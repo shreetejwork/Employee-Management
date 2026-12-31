@@ -1,12 +1,46 @@
 import { useCompanyContext } from "../../context/CompanyContext";
 import CompanyLogo from "../ui/CompanyLogo";
 import salaryLogo from "../../assets/wrs-pdf-logo.png";
+import enviroLogo from "../../assets/enviro-logo.png";
 
 /** Official letterhead block — salary slips & printable documents */
-const CompanyLetterhead = ({ compact = false, black = false }) => {
+const CompanyLetterhead = ({ compact = false, black = false, organization }) => {
   const { companyInfo } = useCompanyContext();
 
   if (compact) {
+    if (organization === "Enviro Systems") {
+      return (
+        <div
+          style={{
+            borderBottom: "2px solid #000000",
+            paddingBottom: "8px",
+            marginBottom: "8px",
+          }}
+        >
+          <div className="flex items-center gap-3">
+            <img
+              src={enviroLogo}
+              alt="Enviro Systems"
+              draggable={false}
+              style={{ width: "110px", height: "56px", objectFit: "contain", flexShrink: 0 }}
+            />
+            <div className="min-w-0 flex-1 text-right">
+              <h2
+                className="font-bold italic"
+                style={{ color: "#2B65D9", fontSize: "19px", lineHeight: "1.1" }}
+              >
+                Enviro Systems
+              </h2>
+              <div style={{ fontSize: "8px", lineHeight: "1.25", color: "#6B7280", marginTop: "2px" }}>
+                <div>6, "Shilpatal" 3, No.157/28, D.P. Road, Aundh, Pune - 411 007</div>
+                <div>Call - 9822017652 / E-Mail: envirosteam@gmail.com</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div
         className="border-b-2"
@@ -30,25 +64,12 @@ const CompanyLetterhead = ({ compact = false, black = false }) => {
               <div style={{ fontSize: '8px', lineHeight: '1.25', color: '#6B7280', marginTop: '2px' }}>
                 <div>{companyInfo.registeredOffice}</div>
                 <div>{companyInfo.manufacturingUnit}</div>
+                <div className="whitespace-nowrap">
+                  {companyInfo.website} | {companyInfo.email}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-        <div
-          className="border-t"
-          style={{
-            borderTopColor: 'rgba(229, 231, 235, 0.8)',
-            marginTop: '6px',
-            paddingTop: '5px',
-            display: 'flex',
-            flexDirection: 'column',
-            fontSize: '8px',
-            lineHeight: '1.25',
-            color: '#6B7280',
-          }}
-        >
-          <p>{companyInfo.website}</p>
-          <p>{companyInfo.email}</p>
         </div>
       </div>
     );

@@ -62,7 +62,9 @@ const SalarySlipPreview = ({ slip, employee: employeeProp }) => {
     ['Employee Code', fullEmployee.employeeId],
     ['Designation', fullEmployee.designation],
     ['Department', fullEmployee.department],
-    ['Aadhar No.', fullEmployee.aadharNumber || fullEmployee.aadhaarNumber],
+    ['Grade', fullEmployee.grade],
+    ['Joining Date', formatDate(fullEmployee.joiningDate)],
+    ['Location', fullEmployee.location || 'Pune'],
   ];
   const accountDetails = [
     ['Bank Name', fullEmployee.bankName],
@@ -70,14 +72,7 @@ const SalarySlipPreview = ({ slip, employee: employeeProp }) => {
     ['Provident Fund No', fullEmployee.providentFundNumber],
     ['UAN', fullEmployee.uan],
     ['PAN', fullEmployee.panNumber],
-  ];
-  const otherDetails = [
-    ['Payable Days', payableDays],
-    ['Paid Days', paidDays],
-    ['Paid Days - Arrear', '-'],
-    ['Joining Date', formatDate(fullEmployee.joiningDate)],
-    ['Location', 'Pune'],
-    ['Grade', fullEmployee.grade],
+    ['Aadhar No.', fullEmployee.aadharNumber || fullEmployee.aadhaarNumber],
     ['ESIC IP', fullEmployee.esiIp],
   ];
 
@@ -87,19 +82,33 @@ const SalarySlipPreview = ({ slip, employee: employeeProp }) => {
       className="bg-white mx-auto text-text"
       style={{ width: '794px', minHeight: '1122px', padding: '28px 32px' }}
     >
-      <CompanyLetterhead compact black />
+      <CompanyLetterhead compact black organization={fullEmployee.organization} />
 
-      <p
+      <div
         className="text-center font-bold"
-        style={{ color: '#000000', border: '1.5px solid #000000', borderBottom: 0, padding: '7px', fontSize: '15px' }}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          minHeight: '34px',
+          color: '#000000',
+          borderTop: '1.5px solid #000000',
+          borderRight: '1.5px solid #000000',
+          borderBottom: '1.5px solid #000000',
+          borderLeft: '1.5px solid #000000',
+          boxSizing: 'border-box',
+          padding: '6px 7px',
+          margin: '10px 0',
+          fontSize: '15px',
+        }}
       >
         Payslip for the Month of {currentMonthName} {slip.salaryYear}
-      </p>
+      </div>
 
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(3, 1fr)',
+          gridTemplateColumns: 'repeat(2, 1fr)',
           border: '1.5px solid #000000',
           fontSize: '11px',
         }}
@@ -107,7 +116,6 @@ const SalarySlipPreview = ({ slip, employee: employeeProp }) => {
         {[
           personalDetails,
           accountDetails,
-          otherDetails,
         ].map((rows, panelIndex) => (
           <div
             key={panelIndex}
@@ -122,8 +130,8 @@ const SalarySlipPreview = ({ slip, employee: employeeProp }) => {
               <div key={label} style={{ display: 'contents' }}>
                 <div
                   style={{
-                    borderBottom: '1px solid #E5E7EB',
-                    borderRight: '1px solid #E5E7EB',
+                    borderBottom: '1px solid #9CA3AF',
+                    borderRight: '1px solid #9CA3AF',
                     padding: '4px 6px',
                     color: '#1F2937',
                     fontWeight: 600,
@@ -133,7 +141,7 @@ const SalarySlipPreview = ({ slip, employee: employeeProp }) => {
                 </div>
                 <div
                   style={{
-                    borderBottom: '1px solid #E5E7EB',
+                    borderBottom: '1px solid #9CA3AF',
                     padding: '4px 6px',
                     color: '#374151',
                   }}
@@ -146,7 +154,16 @@ const SalarySlipPreview = ({ slip, employee: employeeProp }) => {
         ))}
       </div>
 
-      <div style={{ border: '1.5px solid #000000', borderTop: 0, fontSize: '11px' }}>
+      <div
+        style={{
+          borderTop: '1.5px solid #000000',
+          borderRight: '1.5px solid #000000',
+          borderBottom: '1.5px solid #000000',
+          borderLeft: '1.5px solid #000000',
+          marginTop: '10px',
+          fontSize: '11px',
+        }}
+      >
         <div
           style={{
             display: 'grid',
@@ -179,7 +196,7 @@ const SalarySlipPreview = ({ slip, employee: employeeProp }) => {
             ['Earned Leave', slip.earnedLeave, slip.balanceEL],
             ['C/OFF Taken', slip.cOffTaken, slip.balanceCOff],
           ].map(([label, taken, balance]) => (
-            <div key={label} style={{ borderRight: '1px solid #E5E7EB', padding: '4px' }}>
+            <div key={label} style={{ borderRight: '1px solid #9CA3AF', padding: '4px' }}>
               {label}: <strong>{taken || 0}</strong>{' '}
               <span style={{ color: '#6B7280' }}>Bal. {balance || 0}</span>
             </div>
@@ -227,28 +244,28 @@ const SalarySlipPreview = ({ slip, employee: employeeProp }) => {
             </th>
           </tr>
           <tr style={{ borderBottom: '1.5px solid #000000', textAlign: 'center', color: '#000000' }}>
-            <th style={{ width: '18%', padding: '5px', borderRight: '1px solid #E5E7EB' }}>Earning</th>
+            <th style={{ width: '18%', padding: '5px', borderRight: '1px solid #9CA3AF' }}>Earning</th>
             <th style={{ width: '18%', padding: '5px', borderRight: '1.5px solid #000000' }}>Deduction</th>
-            <th style={{ width: '18%', padding: '5px', borderRight: '1px solid #E5E7EB', backgroundColor: '#FFFFFF' }}>Earning</th>
+            <th style={{ width: '18%', padding: '5px', borderRight: '1px solid #9CA3AF', backgroundColor: '#FFFFFF' }}>Earning</th>
             <th style={{ width: '18%', padding: '5px' }}>Deduction</th>
           </tr>
         </thead>
         <tbody>
           {earningRows.map(([label, current, cumulativeAmount]) => (
-            <tr key={`earning-${label}`} style={{ borderBottom: '1px solid #E5E7EB' }}>
+            <tr key={`earning-${label}`} style={{ borderBottom: '1px solid #9CA3AF' }}>
               <td style={{ padding: '5px 6px', fontWeight: 600, borderRight: '1px solid #000000' }}>{label}</td>
-              <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1px solid #E5E7EB' }}>{formatCurrencyDecimal(current)}</td>
+              <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1px solid #9CA3AF' }}>{formatCurrencyDecimal(current)}</td>
               <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1.5px solid #000000' }}>0.00</td>
-              <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1px solid #E5E7EB', backgroundColor: '#FFFFFF' }}>{formatCurrencyDecimal(cumulativeAmount)}</td>
+              <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1px solid #9CA3AF', backgroundColor: '#FFFFFF' }}>{formatCurrencyDecimal(cumulativeAmount)}</td>
               <td style={{ padding: '5px 6px', textAlign: 'right', backgroundColor: '#FFFFFF' }}>0.00</td>
             </tr>
           ))}
           {deductionRows.map(([label, current, cumulativeAmount]) => (
-            <tr key={`deduction-${label}`} style={{ borderBottom: '1px solid #E5E7EB' }}>
+            <tr key={`deduction-${label}`} style={{ borderBottom: '1px solid #9CA3AF' }}>
               <td style={{ padding: '5px 6px', fontWeight: 600, borderRight: '1px solid #000000' }}>{label}</td>
-              <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1px solid #E5E7EB' }}>0.00</td>
+              <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1px solid #9CA3AF' }}>0.00</td>
               <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1.5px solid #000000' }}>{formatCurrencyDecimal(current)}</td>
-              <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1px solid #E5E7EB', backgroundColor: '#FFFFFF' }}>0.00</td>
+              <td style={{ padding: '5px 6px', textAlign: 'right', borderRight: '1px solid #9CA3AF', backgroundColor: '#FFFFFF' }}>0.00</td>
               <td style={{ padding: '5px 6px', textAlign: 'right', backgroundColor: '#FFFFFF' }}>{formatCurrencyDecimal(cumulativeAmount)}</td>
             </tr>
           ))}
@@ -256,14 +273,15 @@ const SalarySlipPreview = ({ slip, employee: employeeProp }) => {
         <tfoot>
           <tr style={{ borderTop: '1.5px solid #000000', fontWeight: 700 }}>
             <td style={{ padding: '7px 6px', borderRight: '1px solid #000000' }}>Total</td>
-            <td style={{ padding: '7px 6px', textAlign: 'right', borderRight: '1px solid #E5E7EB' }}>{formatCurrencyDecimal(currentEarnings)}</td>
+            <td style={{ padding: '7px 6px', textAlign: 'right', borderRight: '1px solid #9CA3AF' }}>{formatCurrencyDecimal(currentEarnings)}</td>
             <td style={{ padding: '7px 6px', textAlign: 'right', borderRight: '1.5px solid #000000' }}>{formatCurrencyDecimal(currentDeductions)}</td>
-            <td style={{ padding: '7px 6px', textAlign: 'right', borderRight: '1px solid #E5E7EB', backgroundColor: '#FFFFFF' }}>{formatCurrencyDecimal(aprilEarnings)}</td>
+            <td style={{ padding: '7px 6px', textAlign: 'right', borderRight: '1px solid #9CA3AF', backgroundColor: '#FFFFFF' }}>{formatCurrencyDecimal(aprilEarnings)}</td>
             <td style={{ padding: '7px 6px', textAlign: 'right', backgroundColor: '#FFFFFF' }}>{formatCurrencyDecimal(aprilDeductions)}</td>
           </tr>
           <tr>
             <td colSpan={5} style={{ padding: '7px 6px', borderTop: '1px solid #000000', fontWeight: 700 }}>
               Net Salary : {formatCurrencyDecimal(finalPay)} (Rs. {amountToWords(finalPay)})
+              {' '}Credited to A/c No. {fullEmployee.accountNumber || '-'}
             </td>
           </tr>
         </tfoot>
@@ -271,7 +289,7 @@ const SalarySlipPreview = ({ slip, employee: employeeProp }) => {
 
       <p
         className="text-center"
-        style={{ marginTop: '16px', border: '1px solid #000000', padding: '7px', fontSize: '10px', color: '#6B7280' }}
+        style={{ marginTop: '16px', border: '1px solid #000000', padding: '7px', fontSize: '10px', color: '#374151' }}
       >
         This is a computer generated statement and does not require any signature or stamp.
       </p>

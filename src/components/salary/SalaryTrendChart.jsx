@@ -36,6 +36,15 @@ const isDateKey = (value) => {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 };
 
+const getCurrentFinancialYearRange = (date) => {
+  const year = date.getFullYear();
+  const startYear = date.getMonth() >= 3 ? year : year - 1;
+  return {
+    startDate: `${startYear}-04-01`,
+    endDate: `${startYear + 1}-03-31`,
+  };
+};
+
 const buildMonthlySeries = (slips, startDate, endDate, spendType = 'salary') => {
   if (!isDateKey(startDate) || !isDateKey(endDate) || startDate > endDate) return [];
   const [startYear, startMonth] = startDate.slice(0, 7).split('-').map(Number);
@@ -83,19 +92,17 @@ const SalaryTrendChart = ({
   const now = new Date();
   const today = toDateKey(now);
   const joiningDateKey = toDateKey(joiningDate);
-  const defaultStartDate = companyView
-    ? toDateKey(new Date(now.getFullYear(), now.getMonth() - 11, 1))
-    : isDateKey(joiningDateKey) && joiningDateKey <= today
-      ? joiningDateKey
-      : today;
+  const financialYear = getCurrentFinancialYearRange(now);
+  const defaultStartDate = financialYear.startDate;
+  const defaultEndDate = financialYear.endDate;
   const [startDate, setStartDate] = useState(defaultStartDate);
-  const [endDate, setEndDate] = useState(today);
+  const [endDate, setEndDate] = useState(defaultEndDate);
   const [department, setDepartment] = useState('');
   const [organization, setOrganization] = useState('WinRender Systems');
   const [spendType, setSpendType] = useState('salary');
   const [appliedRange, setAppliedRange] = useState({
     startDate: defaultStartDate,
-    endDate: today,
+    endDate: defaultEndDate,
   });
   const [appliedDepartment, setAppliedDepartment] = useState('');
   const [appliedOrganization, setAppliedOrganization] = useState('WinRender Systems');
@@ -188,10 +195,6 @@ const SalaryTrendChart = ({
       addToast('The start date cannot be before the employee joining date.', 'error');
       return;
     }
-    if (endDate > today) {
-      addToast('The end date cannot be in the future.', 'error');
-      return;
-    }
     setAppliedRange({ startDate, endDate });
     setAppliedDepartment(department);
     setAppliedOrganization(organization);
@@ -244,7 +247,6 @@ const SalaryTrendChart = ({
             label="End Date"
             type="date"
             min={startDate || joiningDateKey || undefined}
-            max={today}
             required
             value={endDate}
             onChange={(event) => setEndDate(event.target.value)}

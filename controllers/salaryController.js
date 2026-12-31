@@ -45,7 +45,7 @@ const getSalaryTrendRange = (req, employee) => {
   const endDate = req.query.endDate || today;
   if (
     !isValidDateKey(startDate) || !isValidDateKey(endDate) ||
-    startDate < joiningDate || endDate > today || startDate > endDate
+    startDate < joiningDate || startDate > endDate
   ) {
     return null;
   }
@@ -67,7 +67,7 @@ const getCompanySalaryTrendRange = (req) => {
   if (
     typeof startDate !== 'string' || typeof endDate !== 'string' ||
     !isValidDateKey(startDate) || !isValidDateKey(endDate) ||
-    startDate > endDate || endDate > getTodayDateKey()
+    startDate > endDate
   ) {
     return null;
   }

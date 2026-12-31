@@ -10,7 +10,6 @@ import {
 } from "react-icons/io5";
 import { useDashboard } from "../../hooks/useDashboard";
 import { ROUTES } from "../../constants/routes";
-import { formatCurrency, formatDate } from "../../utils/formatters";
 import StatCard from "../../components/ui/StatCard";
 import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
@@ -62,26 +61,6 @@ const DashboardHome = () => {
           {row.status}
         </Badge>
       ),
-    },
-  ];
-
-  const salaryColumns = [
-    { key: "slipId", label: "Slip ID" },
-    { key: "employeeName", label: "Employee" },
-    {
-      key: "month",
-      label: "Period",
-      render: (row) => `${row.salaryMonthName} ${row.salaryYear}`,
-    },
-    {
-      key: "netSalary",
-      label: "Net Salary",
-      render: (row) => formatCurrency(row.netSalary),
-    },
-    {
-      key: "generatedAt",
-      label: "Generated",
-      render: (row) => formatDate(row.generatedAt),
     },
   ];
 
@@ -181,47 +160,25 @@ const DashboardHome = () => {
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card
-          title="Recent Employees"
-          action={
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate(ROUTES.EMPLOYEES)}
-            >
-              View All
-            </Button>
-          }
-          noPadding
-        >
-          <Table
-            columns={employeeColumns}
-            data={data.recentEmployees || []}
-            emptyMessage="No employees added yet"
-          />
-        </Card>
-
-        <Card
-          title="Recent Salary Slips"
-          action={
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate(ROUTES.SALARY_HISTORY)}
-            >
-              View All
-            </Button>
-          }
-          noPadding
-        >
-          <Table
-            columns={salaryColumns}
-            data={data.recentSalarySlips || []}
-            emptyMessage="No salary slips generated yet"
-          />
-        </Card>
-      </div>
+      <Card
+        title="Recent Employees"
+        action={
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate(ROUTES.EMPLOYEES)}
+          >
+            View All
+          </Button>
+        }
+        noPadding
+      >
+        <Table
+          columns={employeeColumns}
+          data={data.recentEmployees || []}
+          emptyMessage="No employees added yet"
+        />
+      </Card>
     </motion.div>
   );
 };
