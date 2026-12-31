@@ -44,7 +44,7 @@ const adminMenuOrder = [
   ROUTES.SETTINGS,
 ];
 
-const Sidebar = ({ collapsed, onToggle }) => {
+const Sidebar = ({ collapsed, onToggle, mobileOpen = false, onMobileClose }) => {
   const { logout, user } = useAuthContext();
   const { companyInfo } = useCompanyContext();
   const { leaves, getLeaves } = useLeaveContext();
@@ -100,6 +100,7 @@ const Sidebar = ({ collapsed, onToggle }) => {
 
   const handleLogout = async () => {
     await logout();
+    onMobileClose?.();
     navigate(ROUTES.LOGIN);
   };
 
@@ -107,7 +108,9 @@ const Sidebar = ({ collapsed, onToggle }) => {
     <motion.aside
       animate={{ width: collapsed ? 72 : 260 }}
       transition={{ duration: 0.3 }}
-      className="fixed left-0 top-0 h-full bg-primary z-40 flex flex-col shadow-xl"
+      className={`fixed left-0 top-0 h-full bg-primary z-40 flex flex-col shadow-xl transition-transform duration-300 lg:translate-x-0 ${
+        mobileOpen ? 'translate-x-0' : '-translate-x-full'
+      }`}
     >
       <div
         title={collapsed ? companyName : undefined}
@@ -147,6 +150,7 @@ const Sidebar = ({ collapsed, onToggle }) => {
           <NavLink
             key={item.path}
             to={item.path}
+            onClick={onMobileClose}
             title={
               collapsed && item.path === ROUTES.LEAVES && pendingLeaveCount > 0
                 ? `${pendingLeaveCount} pending leave requests`

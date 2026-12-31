@@ -25,20 +25,21 @@ const Modal = ({ isOpen, onClose, title, children, size = 'md' }) => {
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className={`relative w-full ${sizes[size]} bg-white rounded-xl shadow-2xl max-h-[90vh] overflow-hidden flex flex-col`}
+            className={`relative w-full ${sizes[size]} bg-white rounded-xl shadow-2xl max-h-[90vh] max-h-[90dvh] overflow-hidden flex flex-col`}
           >
             {title && (
-              <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+              <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-border">
                 <h2 className="text-lg font-semibold text-primary">{title}</h2>
                 <button
                   onClick={onClose}
                   className="p-1 rounded-lg hover:bg-card text-text-secondary transition-colors cursor-pointer"
+                  aria-label="Close dialog"
                 >
                   <IoClose size={22} />
                 </button>
               </div>
             )}
-            <div className="overflow-y-auto flex-1 p-6">{children}</div>
+            <div className="overflow-y-auto flex-1 p-4 sm:p-6">{children}</div>
           </motion.div>
         </div>
       )}

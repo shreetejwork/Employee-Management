@@ -13,7 +13,9 @@ const DashboardLayout = () => {
     <div className="min-h-screen bg-bg">
       <Sidebar
         collapsed={collapsed}
+        mobileOpen={mobileOpen}
         onToggle={() => setCollapsed(!collapsed)}
+        onMobileClose={() => setMobileOpen(false)}
       />
 
       <AnimatePresence>

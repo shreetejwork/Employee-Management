@@ -11,6 +11,7 @@ const Navbar = ({ onMenuClick }) => {
         <button
           onClick={onMenuClick}
           className="lg:hidden p-2 rounded-lg hover:bg-card text-text-secondary cursor-pointer"
+          aria-label="Open navigation menu"
         >
           <IoMenu size={22} />
         </button>
